@@ -47,7 +47,14 @@ function useFrameInto(canvas: HTMLCanvasElement | null, time: number, onDrawn?: 
       void trackPending(
         frameProvider(ctx.src)
           .then((p) => p.frameAt(target))
-          .then((f) => live && draw(f)),
+          .then((f) => {
+            // Our own copy of the frame: draw it (if still wanted), then close it.
+            try {
+              if (live) draw(f);
+            } finally {
+              f.close();
+            }
+          }),
       );
       return () => {
         live = false;

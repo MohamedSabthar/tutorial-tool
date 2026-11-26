@@ -175,13 +175,31 @@ export function VideoPlane({
   // Export: put the exact frame for this time on the texture before the frame is drawn.
   useEffect(() => {
     if (!exporting || !(texture instanceof VideoFrameTexture)) return;
+    let live = true;
     void trackPending(
       (async () => {
         const frames = await frameProvider(src);
-        texture.setFrame(await frames.frameAt(sourceTime));
+        const frame = await frames.frameAt(sourceTime);
+        if (!live) return frame.close();
+        // The texture owns its frame copy: close the one it replaces (it starts with a placeholder `{}`).
+        const old: unknown = texture.image;
+        texture.setFrame(frame);
+        if (old instanceof VideoFrame) old.close();
       })(),
     );
+    return () => {
+      live = false;
+    };
   }, [exporting, texture, src, sourceTime]);
+
+  // Export: close the texture's last frame copy with it.
+  useEffect(() => {
+    if (!(texture instanceof VideoFrameTexture)) return;
+    return () => {
+      const last: unknown = texture.image;
+      if (last instanceof VideoFrame) last.close();
+    };
+  }, [texture]);
 
   useEffect(() => {
     if (exporting) return;

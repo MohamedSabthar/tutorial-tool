@@ -53,7 +53,11 @@ export class FrameProvider {
     return last ? last.cts + this.chunks[last.i]!.duration : 0;
   }
 
-  /** The frame on screen at take time `t` (owned by the provider: draw it, don't close it). */
+  /**
+   * The frame on screen at take time `t`, as the caller's own copy: close it once drawn (or once
+   * replaced, for a texture). Several layers share one provider, so a layer asking for another
+   * GOP releases the current one; a copy stays drawable after that.
+   */
   async frameAt(t: number): Promise<VideoFrame> {
     // The last frame presented at or before t (a hair of slack for float times).
     let lo = 0;
@@ -77,7 +81,8 @@ export class FrameProvider {
     }
     const frame = this.gop!.frames.get(Math.round(target.cts * 1e6));
     if (!frame) throw new Error(`no decoded frame at ${target.cts.toFixed(3)} s`);
-    return frame;
+    // Cloned in the same turn as the lookup, before another caller can switch GOPs.
+    return frame.clone();
   }
 
   private async decodeGop(start: number) {
