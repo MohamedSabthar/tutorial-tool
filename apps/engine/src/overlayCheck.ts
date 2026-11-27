@@ -139,14 +139,26 @@ export function sampleTimes(start: number, end: number, duration: number) {
   ];
 }
 
-/** A grid of frames (3 per row, 640 px wide) with their labels, as one JPEG. */
+let drawtext: Promise<boolean> | undefined;
+/** Whether this ffmpeg has the drawtext filter (builds without libfreetype, like Homebrew's, don't). */
+const hasDrawtext = () =>
+  (drawtext ??= run('ffmpeg', ['-hide_banner', '-filters']).then(
+    (r) => r.code === 0 && /\bdrawtext\b/.test(r.out),
+  ));
+
+/**
+ * A grid of frames (3 per row, 640 px wide) with their labels, as one JPEG. Without drawtext the
+ * frames have no captions; callers also list the labels as text, in sheet order.
+ */
 export async function contactSheet(frames: { png: Buffer; label: string }[]): Promise<Buffer> {
   const dir = await mkdtemp(path.join(os.tmpdir(), 'studio-sheet-'));
   try {
-    const font = [
-      '/System/Library/Fonts/Supplemental/Arial.ttf',
-      '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',
-    ].find((f) => existsSync(f));
+    const font = (await hasDrawtext())
+      ? [
+          '/System/Library/Fonts/Supplemental/Arial.ttf',
+          '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',
+        ].find((f) => existsSync(f))
+      : undefined;
     const inputs: string[] = [];
     const chains: string[] = [];
     for (const [i, f] of frames.entries()) {

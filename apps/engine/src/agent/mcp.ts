@@ -21,6 +21,9 @@ export function studioServer(ctx: ToolContext): Record<string, McpServerConfig> 
   const server = createSdkMcpServer({
     name: 'studio',
     version: '0.2.0',
+    // Never behind tool search: a deferred tool's schema isn't in the prompt, so the agent
+    // guesses its arguments (capture_frame with `at: "168"` instead of `t: 168`).
+    alwaysLoad: true,
     instructions:
       'Tutorial Studio tools for the current tutorial project. Read the tutorial with get_timeline, list_steps and capture_frame; change it only with apply_timeline_patch (never edit tutorial.json directly). Run and debug script.spec.ts with run_script and inspect_ui. Voice the narration with generate_voiceover. When the user asks for a specific edit, use edit_recording, freeze_frame and restore_cut for the recording, and add_voice_line, edit_voice_line and remove_voice_line for the voice-over. After writing an overlay component, verify it with check_overlay. Explain a concept with insert_explainer (storyboard first), set_explainer and check_scene.',
     tools: [

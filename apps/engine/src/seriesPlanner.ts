@@ -170,6 +170,7 @@ export class SeriesPlanner {
     const server = createSdkMcpServer({
       name: 'series',
       version: '0.1.0',
+      alwaysLoad: true,
       tools: [
         tool(
           'save_series_plan',
