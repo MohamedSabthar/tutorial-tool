@@ -129,6 +129,17 @@ This is the step-by-step build plan for the design in [`PLAN.md`](./PLAN.md). Th
   - [x] 13.8 Export
   - [x] 13.9 Settings
   - [x] 13.10 Cleanup
+- [ ] **Phase 14: Demo video identity** (branch `video-identity`)
+  - [x] 14.1 Branch, separate workspace, phase doc
+  - [ ] 14.2 Tokens, fonts and motion library
+  - [ ] 14.3 Ground, recording card, camera, captions
+  - [ ] 14.4 Pointing out (on the recording)
+  - [ ] 14.5 Openers, closers, name card
+  - [ ] 14.6 Transitions
+  - [ ] 14.7 Explainers: diagram kit and the ten scene patterns
+  - [ ] 14.8 Chat views and picture in picture
+  - [ ] 14.9 Agent guidance and checks
+  - [ ] 14.10 App surfaces, export, docs
 
 ---
 
@@ -910,6 +921,56 @@ Researching the product and writing the script are the slowest stages. In feed m
 
 ---
 
+## Phase 14: Demo video identity
+
+Marketing's motion identity for demo and training videos (`docs/video-identity/SKILL.md`, visual reference `docs/video-identity/demo-video-kit.html`) replaces the video look: a flat Mist (light, default) or Blackout (dark) ground, the recording in a fixed card, Cobalt as the one accent and signal orange only as a small dot, Sora captions on a chip, calm text motion, and the kit's pointers, openers, transitions, explainers and chat views. The app chrome (Phase 13) is unchanged. When this plan and the kit disagree, the kit's SKILL.md wins.
+
+This phase lives on the `video-identity` branch and uses its own workspace (`workspace-v2/`), so the earlier branch and its `workspace/` keep working unchanged.
+
+### 14.1 Branch, separate workspace, phase doc
+- The engine's default workspace is `<repo>/workspace-v2` (dev) and `~/.tutorial-studio/workspace-v2` (packaged; Settings key `videoIdentityWorkspace`). The watcher ignores it.
+- On first start, `Workspace.importFrom` copies the old workspace's projects, series, overlays, scenes, products, pronunciations, settings, `CLAUDE.md` and product skills into it (APFS clones: no extra disk space), then initializes it. The design skills (`overlay-authoring`, `explainer-authoring`) come from the seed. The old folder is only read. `.studio/imported-from` records the copy, so it runs once.
+- **Done when:** the app on this branch lists the copied projects, and the old `workspace/` is unchanged (same content hash, same git HEAD and status).
+
+### 14.2 Tokens, fonts and motion library
+- `videoTheme` (mist / blackout) replaces the midnight and orange-glow tokens in overlay-sdk `theme` and `packages/ui` `tokens`. Sora 400/600 is bundled, so export works offline.
+- `overlay-sdk/src/motion/`: the kit eases (enter, exit, move, settle), text motion (line push, line + blur, word by word, soft rise) as pure functions of time, stagger, whole-pixel snapping, `fitTitle()` (142/120/96 ladder, 62% measure, balanced breaks) and layout constants (7% margin, 20 px padding, 32/12 px gaps, 24 px minimum).
+- **Done when:** the Kit page plays the four text motions side by side.
+
+### 14.3 Ground, recording card, camera, captions
+- Timeline `look.ground` (`mist` default, `blackout`), set in the Studio. The recording card is 1690 × 883 at (115, 96), radius 23, 2 px border, one shadow; the recording settles into it once. No hold drift; Hold this frame (2 s freeze, 4% ease-in from the middle). Captions: Sora 400/600 34 px on a chip, 33 px from the bottom, one line of at most 42 characters.
+- **Done when:** a copied project previews on Mist in the card with the new captions, and switching to Blackout restyles it all.
+
+### 14.4 Pointing out (on the recording)
+- Click ring, zoom, highlight box, focus, arrow, callout, hide something, 2× badge, skipped label, cut a part out and step pins, as the kit draws and times them. Old overlay ids stay as aliases. One pointer per target is checked in the editor.
+- **Done when:** each can be added from the Library and matches its kit tile.
+
+### 14.5 Openers, closers, name card
+- Intro and outro logo sequence, part title with the dot-matrix numeral, section card, end card, So far (scroll and fade from part 5), name card. Automatic cards follow the series: intro and part title first, end card on every part but the last, which ends on the outro.
+- **Done when:** a series part previews intro → part title → recording → end card, and the last part ends on the outro.
+
+### 14.6 Transitions
+- Brand wipe, match cut, push, and rise up, left and right, with the kit's timings; old transition ids map to the nearest one. No transition between two recording steps.
+- **Done when:** each can be chosen in the editor and previews like its kit tile.
+
+### 14.7 Explainers: diagram kit and the ten scene patterns
+- Flat SceneFrame; diagram lines that are straight with rounded corners, touch both boxes and draw their arrowhead as they arrive; boxes appear when their line reaches them. Built-in scenes for the kit's ten explainer patterns; the old scenes map to them.
+- **Done when:** each pattern previews beat by beat with the voice-over, and copied projects with old scenes still open.
+
+### 14.8 Chat views and picture in picture
+- A chat panel component, picture in picture by default, and views A to F (expand to split, swap places, bring to front, side by side, copy from source, two systems) as timeline cues.
+- **Done when:** a recording with a chat panel can switch views in the editor.
+
+### 14.9 Agent guidance and checks
+- The seed skill `choreo-labs-demo-video-identity` (SKILL.md plus generated tokens and a map from each kit animation to our components); the authoring skills, templates and prompts point to it; the overlay and final video checks include the kit's checklist.
+- **Done when:** an explainer the agent designs in `workspace-v2` follows the rules and passes the checks.
+
+### 14.10 App surfaces, export, docs
+- Library thumbnails and the Kit and Stage pages in the new look; a higher default bitrate and sharper text in export; CLAUDE.md and PLAN.md describe the new video look.
+- **Done when:** a full series part exports to MP4 and matches the kit.
+
+---
+
 ## Cross-cutting checklists
 
 **Every step:**
@@ -1127,3 +1188,4 @@ Record any change from `PLAN.md` here as we build. Give each entry the date, the
 | 2026-11-18 | change | Studio: **M** drops a pin whose main button is **Send now** (Enter): only that note goes, straight away (`annotations.send` with its id). **N** still adds to the batch; in either popover the other action is the second button, and ⌘Enter always sends the one note now. |
 | 2026-11-18 | change | Studio: you can keep sending while the agent works (message, batch or one pin). The engine already queued them (`session.send`, `runs.begin` joins the running run); the UI no longer blocks it. The live stream keeps the whole request: messages sent mid-turn join the turn that began after the last finished one. |
 | 2026-11-18 | fix | TTS: each ElevenLabs attempt (request and body) times out after 60 s and counts as a retryable error. A request that never answered held its concurrency slot, and the cache's in-flight join made a retried `generate_voiceover` for the same lines wait on it, so voicing a 5-line explainer hung for minutes. |
+| 2026-12-08 | 14.1 | Added Phase 14, the demo video identity from marketing (`SKILL.md` and `demo-video-kit.html`), on the `video-identity` branch. The skill's `reference/` and `assets/` files were not available, so exact values come from the HTML kit. This branch uses its own workspace (`workspace-v2`, Settings key `videoIdentityWorkspace` in packaged builds), started once as an APFS-clone copy of the old one, so switching back to the earlier branch keeps its workspace and look unchanged. Components are referenced by unversioned id, so sharing a workspace would have changed how old projects render. The old design skills are not copied; the agent's product skills and lessons are | Raised: "implement these in a separate branch; don't touch anything in the project workspace"; the full kit, Mist by default as the guideline says |

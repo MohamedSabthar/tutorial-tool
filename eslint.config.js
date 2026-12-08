@@ -13,6 +13,7 @@ export default tseslint.config(
       'ui/**',
       'docs/**',
       'workspace/**',
+      'workspace-v2/**',
     ],
   },
   js.configs.recommended,

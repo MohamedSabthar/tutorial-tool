@@ -1,5 +1,6 @@
 import { execFile } from 'node:child_process';
-import { access, cp, mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
+import { constants } from 'node:fs';
+import { access, cp, mkdir, readdir, readFile, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
@@ -18,6 +19,22 @@ const run = promisify(execFile);
 
 /** Seed knowledge (skills, reference projects) shipped with the app, copied into new workspaces. */
 export const SEED_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../seed/workspace');
+
+/** Written once a workspace has been started from an older one; holds the old folder's path. */
+const IMPORT_MARKER = '.studio/imported-from';
+/** What `importFrom` copies: the projects and everything the agent and the user built up. */
+const IMPORTED = [
+  'CLAUDE.md',
+  'products.json',
+  'pronunciations.json',
+  'projects',
+  'series',
+  'overlays',
+  'scenes',
+  '.studio',
+];
+/** Skills that teach the old video look; the new workspace takes these from the seed instead. */
+const REPLACED_SKILLS = ['overlay-authoring', 'explainer-authoring'];
 
 export interface WorkspaceStatus {
   path: string;
@@ -75,6 +92,53 @@ export class Workspace {
     }
     await this.commit('workspace: initialize knowledge base');
     return this.status();
+  }
+
+  /**
+   * Starts this workspace as a copy of an older one (the pre-video-identity workspace), once.
+   * The old folder is only read: files are cloned (copy-on-write on APFS, so a 40 GB
+   * workspace costs no disk space), and edits here never reach it. The design skills are not
+   * copied, so this workspace gets the current ones from the seed; everything else the agent
+   * learned (product skills, lessons in CLAUDE.md) comes along. Returns whether it copied.
+   */
+  async importFrom(oldRoot: string): Promise<boolean> {
+    const from = path.resolve(oldRoot);
+    if (from === path.resolve(this.root)) return false;
+    if (await exists(path.join(this.root, IMPORT_MARKER))) return false;
+    if ((await this.status()).initialized) return false;
+    if (!(await exists(path.join(from, '.git')))) return false;
+    await mkdir(this.root, { recursive: true });
+    const clone = async (rel: string) => {
+      const src = path.join(from, rel);
+      const dst = path.join(this.root, rel);
+      await mkdir(path.dirname(dst), { recursive: true });
+      // Node's fs.cp ignores the clone flag for folders and copies every byte; macOS cp -c
+      // clones (clonefile), which is instant and takes no space. A trailing slash copies a
+      // folder's contents into dst whether or not dst exists yet.
+      if (process.platform === 'darwin') {
+        const dir = (await stat(src)).isDirectory();
+        const ok = await run('/bin/cp', ['-c', '-p', ...(dir ? ['-R', `${src}/`] : [src]), dst]).then(
+          () => true,
+          () => false,
+        );
+        if (ok) return;
+      }
+      await cp(src, dst, {
+        recursive: true,
+        force: true,
+        preserveTimestamps: true,
+        mode: constants.COPYFILE_FICLONE,
+      });
+    };
+    for (const rel of IMPORTED) if (await exists(path.join(from, rel))) await clone(rel);
+    const skills = path.join(from, '.claude/skills');
+    if (await exists(skills))
+      for (const e of await readdir(skills, { withFileTypes: true }))
+        if (!REPLACED_SKILLS.includes(e.name)) await clone(`.claude/skills/${e.name}`);
+    await mkdir(path.join(this.root, path.dirname(IMPORT_MARKER)), { recursive: true });
+    await writeFile(path.join(this.root, IMPORT_MARKER), `${from}\n`);
+    await this.init();
+    return true;
   }
 
   /** Initializes if needed and adds any seed files the workspace doesn't have yet. */

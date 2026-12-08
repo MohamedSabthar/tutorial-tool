@@ -105,6 +105,8 @@ export const ENGINE_VERSION = '0.0.1';
 
 export interface EngineOptions {
   workspace: string;
+  /** An older workspace to start `workspace` from, once, when it doesn't exist yet. Only read. */
+  importFrom?: string;
   /** 0 picks a free port. */
   port?: number;
   /** Generated when omitted. */
@@ -156,6 +158,7 @@ const dataUrl = (png: Buffer) => `data:image/png;base64,${png.toString('base64')
 
 export async function startEngine(opts: EngineOptions): Promise<Engine> {
   const token = opts.token ?? randomBytes(24).toString('hex');
+  if (opts.importFrom) await new Workspace(opts.workspace).importFrom(opts.importFrom);
   await mkdir(opts.workspace, { recursive: true });
   // The recorder launches what the workspace's products.json says.
   const products = new ProductsRegistry(opts.workspace);

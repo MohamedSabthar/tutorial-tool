@@ -41,11 +41,20 @@ fn app_settings_file() -> PathBuf {
     studio_home().join("app.json")
 }
 
-/// The workspace folder chosen in Settings, if any.
-pub fn saved_workspace() -> Option<PathBuf> {
+/// Settings key for the workspace this version uses. Videos in the demo-video identity live in
+/// their own workspace; `OLD_WORKSPACE_KEY` is the one the earlier app versions use, left as is.
+const WORKSPACE_KEY: &str = "videoIdentityWorkspace";
+const OLD_WORKSPACE_KEY: &str = "workspace";
+
+fn saved(key: &str) -> Option<PathBuf> {
     let text = std::fs::read_to_string(app_settings_file()).ok()?;
     let v: serde_json::Value = serde_json::from_str(&text).ok()?;
-    v.get("workspace")?.as_str().filter(|s| !s.is_empty()).map(PathBuf::from)
+    v.get(key)?.as_str().filter(|s| !s.is_empty()).map(PathBuf::from)
+}
+
+/// The workspace folder chosen in Settings, if any.
+pub fn saved_workspace() -> Option<PathBuf> {
+    saved(WORKSPACE_KEY)
 }
 
 /// Saves the workspace folder for the next launch.
@@ -56,7 +65,7 @@ pub fn save_workspace(path: &str) -> Result<(), String> {
         .ok()
         .and_then(|t| serde_json::from_str(&t).ok())
         .unwrap_or_else(|| serde_json::json!({}));
-    v["workspace"] = serde_json::Value::String(path.to_string());
+    v[WORKSPACE_KEY] = serde_json::Value::String(path.to_string());
     std::fs::write(&file, serde_json::to_string_pretty(&v).unwrap()).map_err(|e| e.to_string())
 }
 
@@ -177,7 +186,7 @@ fn dev_log() -> Option<std::fs::File> {
 /// The repo's engine under `tsx watch`, with `node` from the PATH.
 fn dev_command(workspace: Option<PathBuf>, port: u16, token: &str) -> Result<Command, String> {
     let dir = engine_dir();
-    let workspace = workspace.unwrap_or_else(|| dir.join("../../workspace"));
+    let workspace = workspace.unwrap_or_else(|| dir.join("../../workspace-v2"));
     let mut cmd = Command::new("node");
     // Workspace scripts and skills are imported at run time; editing them (the agent does)
     // must not restart the engine. Nor must the bundled copy of a script the recorder writes
@@ -191,11 +200,18 @@ fn dev_command(workspace: Option<PathBuf>, port: u16, token: &str) -> Result<Com
         "--exclude",
         "**/workspace/**",
         "--exclude",
+        "../../workspace-v2/**",
+        "--exclude",
+        "**/workspace-v2/**",
+        "--exclude",
         "**/node_modules/.cache/**",
         "src/main.ts",
     ])
     .arg("--workspace")
     .arg(&workspace)
+    // A new workspace starts as a copy of the one earlier versions used; that one is only read.
+    .arg("--import-from")
+    .arg(dir.join("../../workspace"))
     .args(["--port", &port.to_string(), "--token", token])
     .env("STUDIO_EXIT_ON_STDIN_END", "0")
     .current_dir(&dir)
@@ -217,7 +233,9 @@ fn packaged_command(dir: &Path, workspace: Option<PathBuf>, port: u16, token: &s
     let mut cmd = Command::new(dir.join("node"));
     cmd.arg(dir.join("apps/engine/dist/main.mjs"))
         .arg("--workspace")
-        .arg(workspace.unwrap_or_else(|| home.join("workspace")))
+        .arg(workspace.unwrap_or_else(|| home.join("workspace-v2")))
+        .arg("--import-from")
+        .arg(saved(OLD_WORKSPACE_KEY).unwrap_or_else(|| home.join("workspace")))
         .args(["--port", &port.to_string(), "--token", token])
         .env("PATH", path)
         .env("STUDIO_CACHE", &home)

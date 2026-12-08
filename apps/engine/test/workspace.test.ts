@@ -141,3 +141,55 @@ describe('workspace upgrades', () => {
     await rm(path.dirname(dir), { recursive: true, force: true });
   });
 });
+
+describe('starting from an older workspace', () => {
+  it('copies projects, series and product skills once, takes design skills from the seed, and never writes to the old one', async () => {
+    const { execFileSync } = await import('node:child_process');
+    const { mkdir, readdir } = await import('node:fs/promises');
+    const base = await mkdtemp(path.join(os.tmpdir(), 'studio-import-'));
+    const oldDir = path.join(base, 'workspace');
+    await new Workspace(oldDir).init();
+    await mkdir(path.join(oldDir, 'projects/demo/recordings'), { recursive: true });
+    await writeFile(path.join(oldDir, 'projects/demo/tutorial.json'), '{"version":1}\n');
+    await writeFile(path.join(oldDir, 'projects/demo/recordings/take.mp4'), 'video');
+    await writeFile(path.join(oldDir, '.claude/skills/overlay-authoring/SKILL.md'), 'old look\n');
+    await mkdir(path.join(oldDir, '.claude/skills/my-product'), { recursive: true });
+    await writeFile(path.join(oldDir, '.claude/skills/my-product/SKILL.md'), 'learned\n');
+    const snapshot = async () => {
+      const git = (args: string[]) => execFileSync('git', args, { cwd: oldDir, encoding: 'utf8' });
+      return git(['rev-parse', 'HEAD']) + git(['status', '--porcelain']) + (await readdir(oldDir)).join(',');
+    };
+    const before = await snapshot();
+
+    const dir = path.join(base, 'workspace-v2');
+    const ws = new Workspace(dir);
+    expect(await ws.importFrom(oldDir)).toBe(true);
+    expect(await readFile(path.join(dir, 'projects/demo/tutorial.json'), 'utf8')).toBe('{"version":1}\n');
+    expect(await readFile(path.join(dir, 'projects/demo/recordings/take.mp4'), 'utf8')).toBe('video');
+    expect(await readFile(path.join(dir, '.claude/skills/my-product/SKILL.md'), 'utf8')).toBe('learned\n');
+    expect(await readFile(path.join(dir, '.claude/skills/overlay-authoring/SKILL.md'), 'utf8')).not.toBe(
+      'old look\n',
+    );
+    expect(await readFile(path.join(dir, '.studio/imported-from'), 'utf8')).toBe(`${oldDir}\n`);
+    expect((await ws.status()).initialized).toBe(true);
+
+    // Edits in the new workspace stay there; a second start doesn't copy again.
+    await writeFile(path.join(dir, 'projects/demo/tutorial.json'), '{"version":1,"edited":true}\n');
+    expect(await ws.importFrom(oldDir)).toBe(false);
+    expect(await readFile(path.join(dir, 'projects/demo/tutorial.json'), 'utf8')).toContain('edited');
+    expect(await readFile(path.join(oldDir, 'projects/demo/tutorial.json'), 'utf8')).toBe('{"version":1}\n');
+    expect(await snapshot()).toBe(before);
+    await rm(base, { recursive: true, force: true });
+  });
+
+  it('does nothing when the old workspace is missing or the new one already exists', async () => {
+    const base = await mkdtemp(path.join(os.tmpdir(), 'studio-import-'));
+    expect(await new Workspace(path.join(base, 'v2')).importFrom(path.join(base, 'none'))).toBe(false);
+    const existing = new Workspace(path.join(base, 'existing'));
+    await existing.init();
+    const oldWs = new Workspace(path.join(base, 'old'));
+    await oldWs.init();
+    expect(await existing.importFrom(path.join(base, 'old'))).toBe(false);
+    await rm(base, { recursive: true, force: true });
+  });
+});
