@@ -116,6 +116,7 @@ export function scriptInstruction(plan: Plan): string {
   return [
     '[Pipeline · script]',
     "Write script.spec.ts in this project for the approved plan below, following the tutorial-authoring skill: reuse the product skill's page objects, and use exactly these step ids and titles.",
+    "Reuse first: run list_script_portions and import every published portion that does what a part of this script needs (setup, steps, checks, helpers) instead of writing that code again; read a portion's code in the product skill's scripts/ folder when you need to know exactly what it does. Code you write that another tutorial of this product would need too (an off-camera setup, a service or key check, a flow shown in several parts) goes into the library as its own portion (save_script_portion, with parameters for what varies) and the script imports it; what only this tutorial needs stays in the script.",
     "Use the fixture the product skill describes. A product without one starts from an empty folder: `export const fixture: ScriptFixture = { kind: 'empty', folder: 'tutorial', title: 'Tutorial' }` (add readyText to wait for text the product shows once it has loaded).",
     'Work the plan marks as off camera goes in `export const setup = async (ctx) => { … }` (it runs after the product loads and before recording starts, with the same tut and page objects), not in a step. Start every step by waiting for the screen it expects (tut.waitFor), so a failure shows in the step that caused it.',
     "Before you script a step the skill doesn't cover, research it in the live product with inspect_ui (replay up to the step before it) and add page objects or notes for what you find, so the script isn't written from guesses.",
@@ -139,7 +140,7 @@ export function repairInstruction(input: {
     `The ${input.mode === 'dry' ? 'dry run' : 'recording'} failed${input.stepId ? ` at step ${input.stepId}` : ''}: ${input.error}`,
     input.errorDetail ? '```\n' + input.errorDetail + '\n```' : '',
     input.feedback ? `The user adds:\n\n${input.feedback}` : '',
-    "Fix it by following the skill-maintenance skill: read the failure (the screenshot and ARIA snapshots of a failed run), research with inspect_ui only if that isn't enough, then fix the page objects or the script and update the skill notes.",
+    "Fix it by following the skill-maintenance skill: read the failure (the screenshot and ARIA snapshots of a failed run), research with inspect_ui only if that isn't enough, then fix the page objects or the script and update the skill notes. If the failure is inside a script-library portion, fix the portion (save_script_portion), keeping it compatible with the other scripts that import it (list_script_portions shows them).",
     input.stepId
       ? `Check your fix up to the failing step only, not the whole script: run_script({"mode": "${input.mode === 'record' ? 'rehearse' : 'dry'}", "until": "${input.stepId}"})${input.mode === 'record' ? ' (rehearse runs at recording pace without recording: this step failed while recording)' : ''}. Make sure each step starts on the screen it expects (waitFor it) so a problem shows where it happens. Don't run the full script yourself: the pipeline does that next.`
       : 'Check your fix with a dry run before you finish.',
@@ -410,10 +411,11 @@ export function retroInstruction(input: {
       '1. Product facts you confirmed or corrected (labels, flows, timings, gotchas) go into the product skill (components/*.md, pages/*.ts, SKILL.md), following skill-maintenance.',
       '2. Lessons that apply to every tutorial go into the workspace CLAUDE.md under "Learned lessons" or "Gotchas": at most 3, one line each, only if new. Merge or replace existing lines instead of repeating them.',
       `3. Keep the workspace CLAUDE.md under 8 KB (it is ${input.claudeMdBytes} bytes now).`,
-      '4. If this tutorial produced an overlay or scene worth reusing, say which in your summary (promotion arrives later).',
+      "4. The product's script library (list_script_portions): publish the portions this run verified that you'd reuse (publish_script_portion). Move code that this script and earlier ones repeat (helpers copied between project scripts, the same setup or flow) into portions with parameters, import them here, and leave the old projects' scripts as they are. Retire portions that turned out wrong for the product now, and delete drafts nobody imports that you won't finish. A portion can be published only after a passing run, so new ones stay drafts until a later tutorial runs them.",
+      '5. If this tutorial produced an overlay or scene worth reusing, say which in your summary (promotion arrives later).',
       "If nothing is worth recording, change nothing and say so. Don't commit: the user reviews the diff, then it is committed.",
     ].join('\n'),
-    'When you have finished, call the studio tool stage_done with {"stage": "retro", "summary": "<what you recorded, and any overlays worth promoting>", "knowledge": "<one line for the commit message>"}.',
+    'When you have finished, call the studio tool stage_done with {"stage": "retro", "summary": "<what you recorded, the script portions you published, saved, retired or deleted, and any overlays worth promoting>", "knowledge": "<one line for the commit message>"}.',
   ]
     .filter(Boolean)
     .join('\n\n');

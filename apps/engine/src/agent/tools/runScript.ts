@@ -66,6 +66,11 @@ export function runScriptTools(ctx: ToolContext) {
                       : `${passedSteps}/${steps.length} steps passed`,
                     steps,
                     take: r.take ? { id: r.take.id, duration: r.take.duration, path: r.takePath } : null,
+                    ...(r.verifiedPortions?.length
+                      ? {
+                          libraryVerified: `${r.verifiedPortions.join(', ')} (script-library portions this run verified: publish_script_portion publishes them)`,
+                        }
+                      : {}),
                     durationMs: r.durationMs,
                   },
                   null,

@@ -77,6 +77,7 @@ import { ensureChromium } from './runtime';
 import { ProductsRegistry } from './productsFile';
 import { checkVideo } from './videoCheck';
 import { syncFrames, syncReport, syncText } from './syncCheck';
+import { productSkill, ScriptLibrary } from './scriptLibrary';
 import { Pronunciations } from './pronunciations';
 import { claudeSignIn, setupStatus } from './setup';
 import { checkOverlay } from './overlayCheck';
@@ -1186,6 +1187,25 @@ export async function startEngine(opts: EngineOptions): Promise<Engine> {
       text: await workspace.read(rel),
     }),
     'workspace.log': async ({ limit }: { limit: number }) => workspace.log(limit),
+    'scripts.list': async () => {
+      const out = [];
+      for (const p of await products.list()) {
+        const lib = new ScriptLibrary(opts.workspace, await productSkill(opts.workspace, p.id));
+        const portions = (await lib.list(store.root).catch(() => [])).map((x) => ({
+          name: x.name,
+          module: x.module,
+          kind: x.kind,
+          summary: x.summary,
+          signature: x.signature,
+          status: x.status,
+          state: x.state,
+          ...(x.note ? { note: x.note } : {}),
+          usedBy: x.usedBy,
+        }));
+        if (portions.length) out.push({ product: p.id, name: p.name, portions });
+      }
+      return out;
+    },
     'recorder.launchCheck': async ({ product }: { product: string }) => {
       const r = await runner.withLock('launch check', () =>
         launchCheck(product, (message) => broadcast('recorder.progress', { message, at: Date.now() })),

@@ -440,6 +440,29 @@ export const rpcMethods = {
     params: z.object({ path: z.string().min(1) }),
     result: z.object({ path: z.string(), text: z.string() }),
   },
+  /** Each product's script library: reusable script portions and their state (scriptLibrary.ts). */
+  'scripts.list': {
+    params: z.object({}),
+    result: z.array(
+      z.object({
+        product: z.string(),
+        name: z.string(),
+        portions: z.array(
+          z.object({
+            name: z.string(),
+            module: z.string(),
+            kind: z.string(),
+            summary: z.string(),
+            signature: z.string(),
+            status: z.enum(['draft', 'published', 'retired']),
+            state: z.string(),
+            note: z.string().optional(),
+            usedBy: z.array(z.string()),
+          }),
+        ),
+      }),
+    ),
+  },
   'workspace.log': {
     params: z.object({ limit: z.number().int().min(1).max(200).default(20) }),
     result: z.array(CommitInfo),

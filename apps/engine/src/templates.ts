@@ -34,10 +34,12 @@ is the brief.
     (\`reference/components.md\`). Plan every overlay, explainer beat and transition against it.
   - \`overlay-authoring\`: writing overlay components.
   - \`explainer-authoring\`: writing and placing explainer scenes.
-  - One folder per product (e.g. \`wso2-integrator\`, the integrator) with page objects in \`pages/\` and
-    verified flows in \`components/\`.
-- Build scripts from the product skill's page objects. Research the live UI only when a dry run
-  fails, then fix the skill so the next tutorial doesn't need research.
+  - One folder per product (e.g. \`wso2-integrator\`, the integrator) with page objects in \`pages/\`,
+    verified flows in \`components/\` and reusable script portions in \`scripts/\`.
+- Build scripts from the product's published script portions (\`list_script_portions\`) and its page
+  objects. Code other tutorials would need too goes into the library as its own portion, not into
+  the script; publish portions once a passing run verified them. Research the live UI only when a
+  dry run fails, then fix the skill so the next tutorial doesn't need research.
 - Dry-run before every recording. Never record a script that hasn't passed a dry run.
 - When you learn something about a product, update its skill. Put lessons that apply to every
   tutorial in the sections below. Keep entries short and deduplicated.

@@ -19,7 +19,8 @@ click, keystroke and target box to `events.jsonl`, which drives the cursor, zoom
 3. **Plan.** Turn the brief into 3–8 steps. One step is one idea the viewer can follow
    (e.g. "Create an HTTP service at /greeting"), usually 1–4 actions. Leave the narration empty:
    it's written after the dry run, when every step is known.
-4. **Write `script.spec.ts`** from the template below.
+4. **Write `script.spec.ts`** from the template below, reusing the product's script library
+   first (see Script library).
 5. **Dry run** with `run_script({ mode: 'dry' })`. Fix and repeat until it passes. If it fails
    because the UI is different from the skill, follow the `skill-maintenance` skill.
 6. **Narrate** each step from what the dry run showed, and cue the actions (see Voice-first pacing).
@@ -76,6 +77,28 @@ page objects (wrapped in one step named "setup"); the first step starts from the
 - Step ids are `s1`, `s2`, … in order and never reused for a different step. Overlays anchor to them.
 - Step titles are short imperative sentences in sentence case: they become chapter titles.
 - `projects/demo-http/script.spec.ts` is a complete, verified reference.
+
+## Script library (reusable portions)
+
+Each product has a library of reusable script portions in `.claude/skills/<skill>/scripts/`: one
+exported function or constant each (an off-camera setup, an on-camera flow, a readiness check, a
+helper), catalogued in `library.json`. `list_script_portions` lists them with their signatures,
+state, the projects that use them and the import line.
+
+- **Reuse first.** Import every published portion that does what part of your script needs.
+  Read its code when you need to know exactly what it does. Don't copy it into the script.
+- **Add what others will need.** Code another tutorial of the product would need too goes in as
+  its own portion with `save_script_portion`: one exported declaration, a doc comment, parameters
+  for what varies (labels, names, cue words), no project-specific values and no secrets (read keys
+  from the environment or `~/.config` at run time). What only this tutorial needs stays in the
+  script. Publish portions, not whole scripts.
+- **Proof before publishing.** A portion is verified when a full dry run or recording of a script
+  that imports it passes, at the code it had then. Only then can it be published
+  (`publish_script_portion`). Changing published code keeps it in use (every script importing it
+  runs the new code), so keep changes compatible, and it needs a passing run to publish again.
+- **Housekeeping.** `retire_script_portion` keeps a portion that's wrong now for the scripts that
+  still import it, with a note why; `delete_script_portion` removes one nobody imports. The retro
+  publishes what the run verified, moves repeated code into portions, and retires what is stale.
 
 ## The `tut` API
 

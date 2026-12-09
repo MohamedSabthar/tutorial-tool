@@ -13,6 +13,7 @@ import {
   type ScreencastFrame,
 } from '@studio/recorder/node';
 import { readPace } from './pace';
+import { productSkill, ScriptLibrary } from './scriptLibrary';
 import { DRY_SCRIPT, normalizeScript } from './pipeline/cueCheck';
 import {
   checkLine,
@@ -46,6 +47,8 @@ export interface ProjectRunResult extends RunResult {
   failureShot?: string | null;
   /** The run stopped after an earlier step, as asked (`until`). */
   partial?: boolean;
+  /** Script-library portions this passing full run verified (see scriptLibrary.ts). */
+  verifiedPortions?: string[];
 }
 
 /**
@@ -90,6 +93,8 @@ export async function runProjectScript(
     await rm(shots, { recursive: true, force: true });
     await mkdir(shots, { recursive: true });
   }
+  // The script as it ran: a passing full run verifies the library portions it imports.
+  const ranScript = await readFile(scriptFile, 'utf8').catch(() => null);
   const result = await runTutorial(mod, {
     mode: mode === 'rehearse' ? 'record' : mode,
     product: project.product,
@@ -143,7 +148,16 @@ export async function runProjectScript(
     await writeFile(path.join(dir, failureShot), result.failure.screenshot);
   }
 
-  return { ...result, slug, takePath, codec, timingCheck, failureShot, partial: !full };
+  let verifiedPortions: string[] = [];
+  if (result.passed && full && ranScript !== null && mode !== 'rehearse')
+    verifiedPortions = await new ScriptLibrary(
+      workspace.root,
+      await productSkill(workspace.root, project.product),
+    )
+      .verify(ranScript, { slug, mode })
+      .catch(() => []);
+
+  return { ...result, slug, takePath, codec, timingCheck, failureShot, partial: !full, verifiedPortions };
 }
 
 /**

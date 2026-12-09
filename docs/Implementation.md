@@ -140,6 +140,8 @@ This is the step-by-step build plan for the design in [`PLAN.md`](./PLAN.md). Th
   - [x] 14.8 Chat views and picture in picture
   - [x] 14.9 Agent guidance and checks
   - [x] 14.10 App surfaces, export, docs
+- [ ] **Phase 15: Reusable script portions**
+  - [x] 15.1 Per-product script library (portions, verification, agent tools, Knowledge panel)
 
 ---
 
@@ -971,6 +973,18 @@ This phase lives on the `video-identity` branch and uses its own workspace (`wor
 
 ---
 
+## Phase 15: Reusable script portions
+
+Each product keeps a library of reusable portions of recording scripts, so later tutorials import proven code instead of writing (and debugging) it again. The agent manages it: it saves, publishes, retires and deletes portions as it learns.
+
+### 15.1 Per-product script library
+- Portions live next to the page objects in `.claude/skills/<skill>/scripts/<module>.ts`, one exported declaration each, catalogued in `scripts/library.json` (kind, summary, status, published and verified hashes); the workspace commits them with the product skill.
+- A passing full dry run or recording verifies the portions its script imports, at their code then; only verified code is published; a change needs a new passing run to publish again. Delete is refused while a project imports a portion (retire it instead).
+- Agent tools `list_script_portions`, `save_script_portion`, `publish_script_portion`, `retire_script_portion`, `delete_script_portion`; the script stage reuses first and puts reusable code into portions; repair fixes portions compatibly; the retro publishes, extracts repeated code and retires stale portions. The Knowledge panel lists each product's library.
+- **Done when:** the Knowledge panel shows a product's script library, and a portion the agent saves becomes Verified after a passing dry run and Published after `publish_script_portion`.
+
+---
+
 ## Cross-cutting checklists
 
 **Every step:**
@@ -1207,3 +1221,4 @@ Record any change from `PLAN.md` here as we build. Give each entry the date, the
 | 2026-12-09 | 14.10 (fix 4) | The agent never speeds the recording up to fit or sync: a sped-up picture ran away from the voice. The timing fit plays everything as recorded: voice overrun still freezes, unnarrated action after a line plays at 1×, and dead time (product waits with nothing moving) is cut down to about 0.8 s (0.4 s kept at each end, with the dip and the skipped label). A paced take's late clicks are brought onto their words by cutting dead time before them (`CueOp` `cut` replaces `speed`; `LateCueFix.rate` became `cut`, seconds). New `check_sync` tool (`syncCheck.ts`): every click, key and typed value on the output clock next to the word that names it (cue word, else a word of its label), its offset, what is being said, lines running into the next step and sped-up stretches, with a contact sheet of the frames at the actions. A new post-production pass ("Voice and picture in sync") has the agent go step by step, frame by frame, and fix with freezes, cuts of dead time, moved or shortened lines and restored cuts, re-checking until in sync. `edit_recording` "speed" is for an explicit user request only; narration, align, silent-stretch and QA instructions and the tutorial-authoring skill no longer offer speed-ups | User request |
 | 2026-12-09 | 14.10 (fix 5) | The "Choreo Labs" wordmark (intro, outro, end card, `ChoreoLogo`, `ChoreoWordmark`) was a 590 × 80 PNG alpha mask, stretched about 3.6× in a 4K export and visibly pixelated. It is now one vector path (viewBox 590 × 80, even-odd), traced from that PNG with potrace at its native size (smoothing on), so it is sharp at any resolution. No vector original is in the repo or the kit (the kit's intro is a video); swap in marketing's vector when available | User report |
 | 2026-12-09 | 14.10 (fix 6) | The click ring is a ripple: it was hard to see (a 26% disc gone in 10 frames), and a stronger disc and outline read as a solid blue stamp that hid the target. Now two thin Cobalt rings (3 px on screen, soft glow) spread out 0.18 s apart from a soft centre drop, each decelerating to 96 px over 0.6 s and fading as it goes; 0.78 s in all (three rings were too many). Light enough that the clicked control stays readable. Deviation from the kit tile (one 26% disc over 0.5 s), at the user's request | User request |
+| 2026-12-09 | 15.1 | The library's unit is a portion (one exported function or constant), not a whole script: tutorials share parts (setup off camera, service and key checks, flows shown in several parts), and the existing scripts duplicate exactly those (7,112 lines over the projects, with helpers such as `openAiKey` copied into 8 scripts). Portions live in the product skill's folder, so the workspace's skill commits version them and scripts import them by relative path like page objects. A portion's hash covers its own code plus its module's imports and private declarations, so a change to a helper it may call counts as a change. Verification is automatic: any passing full run (dry or record, not rehearse or a partial run) marks the imported portions verified at their code then; publishing requires that, and editing published code keeps it in use but needs a passing run to publish again. Exported code no one catalogued is listed (as a draft) and catalogued when a run uses it. The workspace-v2 tutorial-authoring skill is the agent's edited copy (not app-managed), so the seed changes (no speed-ups, frame-by-frame sync, script library) were merged into it three-way, and its self-written "Aligning picture and voice" section, which told it to fix sync with speed changes, now says to use check_sync, freezes and cuts | User request |
