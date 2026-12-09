@@ -1914,8 +1914,8 @@ function Studio({ slug, preview }: { slug: string; preview: Preview | null }) {
                 <Segmented<'mist' | 'blackout'>
                   label="Video ground"
                   options={[
-                    { value: 'mist', label: 'Light' },
-                    { value: 'blackout', label: 'Dark' },
+                    { value: 'mist', label: 'Mist' },
+                    { value: 'blackout', label: 'Blackout' },
                   ]}
                   value={timeline.ground}
                   onChange={(g) =>
@@ -1923,7 +1923,7 @@ function Studio({ slug, preview }: { slug: string; preview: Preview | null }) {
                     void attempt(() =>
                       be.patch(
                         [{ op: 'add', path: '/ground', value: g }],
-                        g === 'mist' ? 'Light video ground' : 'Dark video ground',
+                        g === 'mist' ? 'Mist ground (light)' : 'Blackout ground (dark)',
                       ),
                     )
                   }
