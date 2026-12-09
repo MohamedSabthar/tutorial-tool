@@ -60,6 +60,30 @@ export function wordStyle(mode: 'word' | 'soft', j: number, pi: number, po: numb
   };
 }
 
+/**
+ * The mask a line pushes through. A hard clip cut blurred glyphs into rectangles as they left
+ * (and its sides clipped the blur), so the mask is feathered: the line fades through the last
+ * `MASK_FEATHER` em above and below the line box, and the sides leave room for the blur. The
+ * padding is taken back with negative margins, so layout is unchanged and a settled line is
+ * fully opaque (descenders included).
+ */
+const MASK_FEATHER = 0.3;
+const MASK_SIDE = 0.7;
+const MASK_DESCENT = 0.14;
+const LINE_MASK: CSSProperties = (() => {
+  const top = MASK_FEATHER;
+  const bottom = MASK_DESCENT + MASK_FEATHER;
+  const image = `linear-gradient(to bottom, transparent 0, black ${top}em, black calc(100% - ${MASK_FEATHER}em), transparent 100%)`;
+  return {
+    display: 'block',
+    overflow: 'hidden',
+    padding: `${top}em ${MASK_SIDE}em ${bottom}em`,
+    margin: `-${top}em -${MASK_SIDE}em -${bottom}em`,
+    maskImage: image,
+    WebkitMaskImage: image,
+  };
+})();
+
 const words = (line: string) => line.split(/\s+/).filter(Boolean);
 
 /**
@@ -112,7 +136,7 @@ export interface MotionTextProps {
 
 /**
  * Lines of text that push up out of hidden lines and leave the same way. Each line sits in a
- * mask (`overflow: hidden`) except in `soft` mode, which rises in the open.
+ * feathered mask (`LINE_MASK`) except in `soft` mode, which rises in the open.
  */
 export function MotionText({ t, lines, mode, at, outAt = Infinity, gap, style, strong }: MotionTextProps) {
   const times = lineTimes(lines, mode, at, outAt);
@@ -124,12 +148,7 @@ export function MotionText({ t, lines, mode, at, outAt = Infinity, gap, style, s
         const { at: a, outAt: o } = times[i] ?? { at, outAt };
         const pi = (t - a) / TEXT_MOTION[mode];
         const po = (t - o) / TEXT_OUT;
-        const mask: CSSProperties = {
-          display: 'block',
-          overflow: mode === 'soft' ? 'visible' : 'hidden',
-          paddingBottom: '0.14em',
-          marginBottom: '-0.14em',
-        };
+        const mask: CSSProperties = mode === 'soft' ? { display: 'block' } : LINE_MASK;
         let inner: ReactNode;
         if (mode === 'line' || mode === 'blur') {
           inner = (
