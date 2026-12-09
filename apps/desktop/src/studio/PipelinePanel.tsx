@@ -165,6 +165,17 @@ export function PipelinePanel({ slug }: { slug: string }) {
             >
               {status === 'idle' ? 'Start from brief' : resumable ? 'Start over' : 'Run again'}
             </Button>
+            {s?.plan && (
+              <Button
+                size="sm"
+                variant="ghost"
+                disabled={!p.ready}
+                onClick={() => void p.redoPost()}
+                title="Keep the recording and the plan; make the explainers again with the current rules (you approve each storyboard), play sped-up parts as recorded, then voice-over, sync and QA"
+              >
+                Redo post-production
+              </Button>
+            )}
             <Switch label="Storyboard review" checked={storyboardGate} onChange={setStoryboardGate} />
             <Switch label="Narration review" checked={narrationGate} onChange={setNarrationGate} />
           </>

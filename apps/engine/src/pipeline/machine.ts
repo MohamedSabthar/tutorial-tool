@@ -43,6 +43,7 @@ import {
   polishInstruction,
   postInstruction,
   qaInstruction,
+  redoPostInstruction,
   syncInstruction,
   repairInstruction,
   reviseNarrationInstruction,
@@ -71,6 +72,19 @@ export interface PipelineDeps {
    * plan's final narration is put on the steps first.
    */
   voiceover?(slug: string, group: string, narration?: Plan): Promise<string | null>;
+  /**
+   * The project's explainer jobs, for a redo of post-production (optional in tests): reopen them
+   * all for a new storyboard, and count those still being made.
+   */
+  explainers?: {
+    reopenAll(
+      slug: string,
+      note: string,
+    ): Promise<{ sceneId: string; brief: string; storyboard?: unknown }[]>;
+    pending(slug: string): Promise<{ storyboarding: number; review: number; building: number }>;
+  };
+  /** Pieces of the recording played faster than recorded (output seconds), for the redo. */
+  speedPieces?(slug: string): Promise<{ from: number; to: number; rate: number; manual: boolean }[]>;
   /** Stretches of the video still playing with no voice (after the voice-over and fit). */
   silences?(slug: string): Promise<Silence[]>;
   /**
@@ -249,6 +263,12 @@ export class PipelineManager {
     await this.deps.store.open(slug);
     const cur = await this.get(slug);
     if (this.live.has(slug)) throw new RpcError('the pipeline is already running', 'bad_request');
+    // A redo of post-production keeps the approved plan and the recording.
+    const redo = entry === 'redo_post';
+    if (redo && !cur.plan)
+      throw new RpcError('this project has no approved plan: run it from the start instead', 'bad_request');
+    if (redo && !(await this.hasTake(slug)))
+      throw new RpcError('this project has no recording yet: run it from the start instead', 'bad_request');
     const { status: agent } = await this.deps.agents.get(slug).status();
     const state = await this.set(slug, {
       ...idlePipeline(slug),
@@ -258,8 +278,9 @@ export class PipelineManager {
       gates: { ...cur.gates, ...gates },
       entry,
       costAtStart: agent.costUsd,
+      ...(redo ? { plan: cur.plan, paced: cur.paced } : {}),
     });
-    this.launch(slug, entry);
+    this.launch(slug, redo ? 'post' : entry);
     return state;
   }
 
@@ -467,6 +488,30 @@ export class PipelineManager {
     return ok
       ? `Stage "${stage}" recorded. Finish your turn now; the pipeline continues with the next stage.`
       : `Stage "${stage}" marked as blocked; the user will be asked for help. Finish your turn now.`;
+  }
+
+  /** Waits `ms`, or throws Stopped as soon as the run is stopped. */
+  private pause(live: Live, ms: number): Promise<void> {
+    if (live.abort.signal.aborted) return Promise.reject(new Stopped());
+    return new Promise((resolve, reject) => {
+      const t = setTimeout(resolve, ms);
+      live.abort.signal.addEventListener(
+        'abort',
+        () => {
+          clearTimeout(t);
+          reject(new Stopped());
+        },
+        { once: true },
+      );
+    });
+  }
+
+  /** The project has a recorded take on its timeline. */
+  private async hasTake(slug: string): Promise<boolean> {
+    const raw = await readFile(path.join(this.deps.store.dir(slug), 'tutorial.json'), 'utf8').catch(
+      () => null,
+    );
+    return !!raw && ((JSON.parse(raw) as { takes?: unknown[] }).takes?.length ?? 0) > 0;
   }
 
   private launch(slug: string, from: PipelineStage, decision?: Decision) {
@@ -1265,11 +1310,23 @@ export class PipelineManager {
           break;
         }
         case 'post': {
-          const { plan, paced, runId } = await this.get(slug);
+          const { plan, paced, runId, entry } = await this.get(slug);
+          const redo = entry === 'redo_post';
           // A checklist for the windows: narration, voice-over and timing fit, explainers.
           const n = plan?.explainers.length ?? 0;
           const items: ProgressItem[] = [
-            { id: 'narration', label: 'Narration on the steps', detail: '', state: 'pending' },
+            ...(redo
+              ? [
+                  {
+                    id: 'redo',
+                    label: 'Explainers made again with the current rules (you approve each storyboard)',
+                    detail: '',
+                    state: 'pending' as const,
+                  },
+                ]
+              : [
+                  { id: 'narration', label: 'Narration on the steps', detail: '', state: 'pending' as const },
+                ]),
             { id: 'voice', label: 'Voice-over and timing fit', detail: '', state: 'pending' },
             {
               id: 'polish',
@@ -1278,7 +1335,7 @@ export class PipelineManager {
               state: 'pending',
             },
             { id: 'sync', label: 'Voice and picture in sync (frame by frame)', detail: '', state: 'pending' },
-            ...(n
+            ...(n && !redo
               ? [
                   {
                     id: 'explainers',
@@ -1312,7 +1369,49 @@ export class PipelineManager {
             report('voice', failed ? 'failed' : 'done', note ?? '');
             if (note) await this.annotate(slug, note);
           };
-          if (paced) {
+          if (redo) {
+            // Post-production again under the current rules, on the recorded take.
+            await this.begin(slug, 'post');
+            report('redo', 'active', 'the agent is storyboarding the explainers again');
+            const jobs =
+              (await this.deps.explainers?.reopenAll(
+                slug,
+                'Made again under the current rules: good motion graphics (relevant and relatable), the demo-video identity, and a full-frame review before it is done. Keep the idea; redesign what does not meet the rules.',
+              )) ?? [];
+            const speeds = (await this.deps.speedPieces?.(slug).catch(() => [])) ?? [];
+            await this.agentStageWithHelp(
+              slug,
+              live,
+              'post',
+              redoPostInstruction({
+                explainers: jobs.map((j) => ({ sceneId: j.sceneId, brief: j.brief })),
+                speeds,
+              }),
+            );
+            // The user approves each storyboard in the Studio; the agent builds it. Wait for all.
+            for (;;) {
+              const p = await this.deps.explainers?.pending(slug);
+              const left = p ? p.storyboarding + p.review + p.building : 0;
+              if (!left) break;
+              const parts = [
+                p!.review
+                  ? `${p!.review} storyboard${p!.review === 1 ? '' : 's'} waiting for your approval in the Studio`
+                  : '',
+                p!.storyboarding ? `${p!.storyboarding} being storyboarded` : '',
+                p!.building ? `${p!.building} being built` : '',
+              ].filter(Boolean);
+              report('redo', 'active', parts.join(' · '));
+              await this.pause(live, 3_000);
+            }
+            report(
+              'redo',
+              'done',
+              jobs.length
+                ? `${jobs.length} explainer${jobs.length === 1 ? '' : 's'} made again`
+                : 'no explainers',
+            );
+            await voice();
+          } else if (paced) {
             // The narration is final and already voiced: it goes on the timeline right away, and
             // the agent only has explainers to add (voiced once they are in).
             await this.begin(slug, 'post');

@@ -157,7 +157,12 @@ export const PipelineGates = z.object({
   lateCues: LateCuePolicy.default('ask'),
 });
 
-export const PipelineEntry = z.enum(['plan', 'from_capture']);
+/**
+ * Where a run starts: planning, the user's captured demo (feed mode), or `redo_post`: the recorded
+ * take's post-production again under the current rules (explainers rebuilt, no speed-ups, the
+ * voice-over refitted and synced, QA), keeping the approved plan and the recording.
+ */
+export const PipelineEntry = z.enum(['plan', 'from_capture', 'redo_post']);
 export type PipelineEntry = z.infer<typeof PipelineEntry>;
 
 export const PipelineState = z.object({

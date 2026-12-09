@@ -642,6 +642,60 @@ describe('PipelineManager', () => {
     expect(checks).toBe(2);
   });
 
+  it('redoes post-production on a recorded take: reopens explainers, waits for them, then QA', async () => {
+    let pending = 1;
+    let reopened = 0;
+    const { p, sent, modes } = make(
+      async (p, stage) => {
+        if (stage === 'plan') {
+          await p.savePlan(slug, PLAN);
+          done(p, 'plan');
+        } else if (stage === 'script') done(p, stage);
+        else if (stage === 'post-production' || stage === 'redo post-production') {
+          done(p, 'post');
+          // The user approves the storyboard and the agent builds it a moment later.
+          setTimeout(() => (pending = 0), 20);
+        } else if (stage === 'retro') done(p, 'retro');
+      },
+      [true, true],
+      undefined,
+      {
+        explainers: {
+          reopenAll: async () => {
+            reopened++;
+            return [{ sceneId: 'sc-1', brief: 'How it fits together' }];
+          },
+          pending: async () => ({ storyboarding: 0, review: pending, building: 0 }),
+        },
+        speedPieces: async () => [{ from: 4, to: 9, rate: 2, manual: false }],
+      },
+    );
+    await p.start(slug, { storyboard: false, narration: false });
+    await until(() => last().status === 'done');
+    const tl = path.join(ws, 'projects', slug, 'tutorial.json');
+    const cur = JSON.parse(await readFile(tl, 'utf8'));
+    const take = {
+      id: 't1',
+      video: 'r.webm',
+      events: 'e.jsonl',
+      width: 1920,
+      height: 1080,
+      fps: 30,
+      duration: 10,
+    };
+    await writeFile(tl, JSON.stringify({ ...cur, takes: [take] }));
+    sent.length = 0;
+    modes.length = 0;
+    await p.start(slug, {}, 'redo_post');
+    await until(() => last().status === 'done' && last().entry === 'redo_post', 8000);
+    expect(modes).toEqual([]);
+    expect(reopened).toBe(1);
+    const redo = sent.find((t) => t.startsWith('[Pipeline · redo post-production]'));
+    expect(redo).toContain('- sc-1: How it fits together');
+    expect(redo).toContain('0:04.0–0:09.0 at 2×');
+    expect(last().history.map((h) => h.stage)).toEqual(expect.arrayContaining(['post', 'qa']));
+  });
+
   it('pauses at a help gate once the run passes its cost limit, then finishes when approved', async () => {
     agentCost = 0;
     const { p, sent } = make(
@@ -1109,7 +1163,12 @@ describe('PipelineManager', () => {
     };
     const stopped = {
       runProject: async () =>
-        ({ passed: false, events: [], failure: { stepId: 's1', error: 'Stopped by user' }, take: null }) as never,
+        ({
+          passed: false,
+          events: [],
+          failure: { stepId: 's1', error: 'Stopped by user' },
+          take: null,
+        }) as never,
     };
     await make(react, [], undefined, stopped).p.start(slug, { storyboard: false, narration: false });
     await until(() => last().gate?.title === 'You stopped the dry run');

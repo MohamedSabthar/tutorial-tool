@@ -291,6 +291,27 @@ export class Explainers {
     return this.update(slug, sceneId, { status: 'cancelled' });
   }
 
+  /**
+   * Reopens every explainer of the project to be made again under the current rules: each goes
+   * back to storyboarding, keeping its brief and last storyboard as the starting point. Returns
+   * the reopened jobs.
+   */
+  async reopenAll(slug: string, note: string): Promise<ExplainerJob[]> {
+    const open: ExplainerJob[] = [];
+    for (const job of await this.list(slug)) {
+      if (job.status === 'cancelled') continue;
+      open.push(await this.update(slug, job.sceneId, { status: 'storyboarding', feedback: note }));
+    }
+    return open;
+  }
+
+  /** How many explainers are still being made, by status (storyboarding, review, building). */
+  async pending(slug: string): Promise<{ storyboarding: number; review: number; building: number }> {
+    const list = await this.list(slug);
+    const n = (s: ExplainerJob['status']) => list.filter((j) => j.status === s).length;
+    return { storyboarding: n('storyboarding'), review: n('review'), building: n('building') };
+  }
+
   async done(slug: string, sceneId: string, summary: string) {
     await this.get(slug, sceneId);
     return this.update(slug, sceneId, { status: 'done', summary });

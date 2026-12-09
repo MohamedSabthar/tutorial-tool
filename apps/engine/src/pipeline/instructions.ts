@@ -326,6 +326,39 @@ export function silenceLine(s: Silence): string {
 }
 
 /**
+ * A redo of post-production on a recorded take, under the current rules: speed-ups go back to
+ * normal speed, and every explainer is storyboarded again (the user approves each, then the agent
+ * builds it with a full-frame review). The voice-over, silent stretches, sync and QA follow.
+ */
+export function redoPostInstruction(input: {
+  explainers: { sceneId: string; brief: string }[];
+  speeds: { from: number; to: number; rate: number; manual: boolean }[];
+}): string {
+  return [
+    '[Pipeline · redo post-production]',
+    "This project is recorded and was edited under older rules. Make its post-production again under the current ones. Keep the recording, the step narration and the approved plan; don't record.",
+    input.speeds.length
+      ? [
+          'Speed-ups: nothing is sped up any more, so play these pieces as recorded with edit_recording "normal" (output seconds). The sync pass after you fixes the timing they leave with freezes, cuts of dead time and moved lines:',
+          ...input.speeds.map(
+            (x) => `- ${clock(x.from)}–${clock(x.to)} at ${x.rate}×${x.manual ? ' (by hand)' : ''}`,
+          ),
+        ].join('\n')
+      : '',
+    input.explainers.length
+      ? [
+          "Explainers: make each of these again, following the explainer-authoring skill as it is now (good motion graphics, relevant and relatable; the demo-video identity; the full-frame review before explainer_done). Keep each one's idea and place, and start from its last storyboard (it is in the explainer job), but redesign what does not meet the rules. For each: save_storyboard, a rough draft with set_explainer, check_scene for a frame per beat, then stop. The user approves each storyboard in the Studio, and you build it then.",
+          ...input.explainers.map((e) => `- ${e.sceneId}: ${e.brief}`),
+        ].join('\n')
+      : '',
+    'When the speed-ups are back to normal and every explainer has a storyboard waiting for review, call stage_done. The pipeline waits for the explainers to be built, then voices and fits the timeline, handles silent stretches, runs the sync pass and QA.',
+    done('post'),
+  ]
+    .filter(Boolean)
+    .join('\n\n');
+}
+
+/**
  * Post-production polish: the voice-over is on and fitted, but stretches still play with no
  * voice. The agent decides, like an editor, whether each is narrated or taken off camera; nothing
  * is sped up.

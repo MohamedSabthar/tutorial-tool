@@ -25,6 +25,7 @@ import {
   formatIssues,
   RecorderEvent,
   withTake,
+  buildTimeMap,
   insertExplainerScene,
   CARD_LENGTH,
   refreshCards as refreshCardProps,
@@ -511,6 +512,19 @@ export async function startEngine(opts: EngineOptions): Promise<Engine> {
     emit: (s) => broadcast('pipeline.changed', s),
     progress: (p) => broadcast('pipeline.progress', p),
     silences: (slug) => projectSilences({ store, timelines }, slug),
+    explainers: {
+      reopenAll: (slug, note) => explainers.reopenAll(slug, note),
+      pending: (slug) => explainers.pending(slug),
+    },
+    speedPieces: async (slug) => {
+      const { timeline } = await timelines.get(slug);
+      return buildTimeMap(timeline)
+        .segments.filter((x) => x.segment.kind === 'speed' && Math.abs(x.segment.rate - 1) > 0.01)
+        .map((x) => {
+          const seg = x.segment as Extract<typeof x.segment, { kind: 'speed' }>;
+          return { from: x.start, to: x.end, rate: seg.rate, manual: !!seg.manual };
+        });
+    },
     voiceover: async (slug, group, narration) => {
       if (!(await store.voiceFor(slug))) return 'No voice chosen in the brief, so no voice-over yet.';
       if (!(await tts.status()).configured) return 'ElevenLabs has no key yet, so no voice-over.';

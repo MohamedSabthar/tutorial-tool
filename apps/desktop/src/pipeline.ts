@@ -67,6 +67,8 @@ export function usePipeline(slug: string | null) {
     ready: !!client && conn === 'open' && !!target,
     start: (gates?: { storyboard?: boolean; narration?: boolean }) =>
       act(() => client!.call('pipeline.start', { slug: target!, ...(gates ? { gates } : {}) })),
+    /** Post-production again under the current rules, keeping the plan and the recording. */
+    redoPost: () => act(() => client!.call('pipeline.start', { slug: target!, entry: 'redo_post' })),
     approve: (opts: { choice?: string; remember?: boolean } = {}) =>
       act(() => client!.call('pipeline.approve', { slug: target!, ...opts })),
     revise: (feedback: string) => act(() => client!.call('pipeline.revise', { slug: target!, feedback })),
@@ -76,7 +78,8 @@ export function usePipeline(slug: string | null) {
     strict: {
       approve: (opts: { choice?: string; remember?: boolean } = {}) =>
         act(() => client!.call('pipeline.approve', { slug: target!, ...opts }), true),
-      revise: (feedback: string) => act(() => client!.call('pipeline.revise', { slug: target!, feedback }), true),
+      revise: (feedback: string) =>
+        act(() => client!.call('pipeline.revise', { slug: target!, feedback }), true),
       stop: () => act(() => client!.call('pipeline.stop', { slug: target! }), true),
       resume: () => act(() => client!.call('pipeline.resume', { slug: target! }), true),
     },
@@ -113,18 +116,22 @@ export function pipelineSteps(state: PipelineState | null): StepperStep[] {
   const history = state?.history ?? [];
   // Feed mode plans and scripts from the demo in one stage; the agent's flow has both.
   const feed = state?.entry === 'from_capture';
+  // A redo of post-production keeps the recording: only the stages after it run.
+  const redo = state?.entry === 'redo_post';
   return PIPELINE_STAGES.filter((s) =>
-    s.stage === 'plan' || s.stage === 'script'
-      ? !feed
-      : s.stage === 'from_capture'
-        ? feed
-        : s.stage === 'repair'
-          ? ran(history, 'repair')
-          : s.stage === 'narrate' || s.stage === 'voice' || s.stage === 'align'
-            ? ran(history, s.stage) || state?.status !== 'done'
-            : s.stage === 'storyboard_gate'
-              ? ran(history, s.stage) || !!state?.gates.storyboard
-              : true,
+    redo
+      ? s.stage === 'post' || s.stage === 'qa' || s.stage === 'retro'
+      : s.stage === 'plan' || s.stage === 'script'
+        ? !feed
+        : s.stage === 'from_capture'
+          ? feed
+          : s.stage === 'repair'
+            ? ran(history, 'repair')
+            : s.stage === 'narrate' || s.stage === 'voice' || s.stage === 'align'
+              ? ran(history, s.stage) || state?.status !== 'done'
+              : s.stage === 'storyboard_gate'
+                ? ran(history, s.stage) || !!state?.gates.storyboard
+                : true,
   ).map(({ stage, label }) => {
     const runs = history.filter((h) => h.stage === stage);
     const last = runs.at(-1);
