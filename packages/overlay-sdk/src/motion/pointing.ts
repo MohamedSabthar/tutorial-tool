@@ -7,7 +7,7 @@ import { clamp, ease, lerp, segment } from './ease';
  */
 export const POINTER = {
   /**
-   * Click ring: a ripple at the pointer tip on every click. `rings` thin accent rings (`stroke` px
+   * Click ring: a ripple at the pointer tip on every click. `rings` thin accent rings (two) (`stroke` px
    * on screen, with a soft glow) spread out one after another, `gap` seconds apart, each growing
    * from `from` to full `size` over `spread` seconds (decelerating, like water) and fading as it
    * goes; a soft accent drop (`core` opacity) sits at the centre for the first `coreFor` seconds.
@@ -15,10 +15,10 @@ export const POINTER = {
    */
   ring: {
     size: 96,
-    rings: 3,
-    gap: 0.15,
+    rings: 2,
+    gap: 0.18,
     spread: 0.6,
-    length: 0.9,
+    length: 0.78,
     stroke: 3,
     opacity: 0.85,
     from: 0.12,

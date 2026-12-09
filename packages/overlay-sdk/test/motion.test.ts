@@ -200,9 +200,9 @@ describe('pointing out', () => {
     const start = ringAt(0)!;
     expect(start.rings).toEqual([{ scale: r.from, opacity: r.opacity }]);
     expect(start.core).toEqual({ scale: 1, opacity: r.core });
-    // Part way: all three rings out, the first the widest, and the drop gone.
+    // Part way: both rings out, the first the widest, and the drop gone.
     const mid = ringAt(0.4)!;
-    expect(mid.rings).toHaveLength(3);
+    expect(mid.rings).toHaveLength(2);
     expect(mid.rings[0]!.scale).toBeGreaterThan(mid.rings[1]!.scale);
     expect(mid.core).toBeNull();
     // A shorter length plays the same ripple faster.
