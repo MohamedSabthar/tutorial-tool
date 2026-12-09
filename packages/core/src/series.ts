@@ -42,13 +42,13 @@ export type SeriesPart = z.infer<typeof SeriesPart>;
 
 /** How the series shows in each part's video and docs (Series screen → In the video and docs). */
 export const SeriesOutputs = z.object({
-  /** The part number above the title card's title. */
+  /** Older setting (the part number now always shows on the part title); kept so files load. */
   titleCard: z.boolean().default(true),
   titleText: z.string().max(120).default('Part {n} of {total}'),
-  /** A closing card naming the next part ({n} is the next part's number). */
+  /** An end card naming the next part (the last part ends on the outro). `endText` is older, unused. */
   endCard: z.boolean().default(true),
   endText: z.string().max(120).default('Up next · Part {n} of {total}'),
-  /** A recap explainer opening each part after the first: one series scene, designed once, reused. */
+  /** A So far card opening each part after the first. */
   recapScene: z.boolean().default(true),
   /** A recap line opening the narration and a lead-in to the next part closing it. */
   recap: z.boolean().default(true),
@@ -56,6 +56,8 @@ export const SeriesOutputs = z.object({
   links: z.boolean().default(true),
   /** README.md listing every part, written with each part's export. */
   index: z.boolean().default(true),
+  /** The link on each part's end card (e.g. where the series lives); empty shows none. */
+  link: z.string().max(120).default(''),
 });
 export type SeriesOutputs = z.infer<typeof SeriesOutputs>;
 

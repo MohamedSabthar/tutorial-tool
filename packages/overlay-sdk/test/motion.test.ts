@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  dotAt,
+  numeralDots,
+  numeralWidth,
   arrowAt,
   arrowTip,
   badgeAt,
@@ -252,5 +255,30 @@ describe('pointing out', () => {
     expect(dipAt(0.1, 0.2)).toBeCloseTo(POINTER.dip.peak);
     expect(dipAt(0, 0.2)).toBe(0);
     expect(dipAt(0.3, 0.2)).toBe(0);
+  });
+});
+
+describe('dot numeral', () => {
+  it('draws part numbers as two Sora digits on the kit grid', () => {
+    const four = numeralDots(4);
+    // "04": the "0" is 24 cells wide, then a 2-cell gap, then the "4".
+    expect(four.cols).toBe(24 + 2 + 23);
+    expect(four.dots.some((d) => d.x === 0)).toBe(true);
+    expect(four.dots.every((d) => d.y >= 0 && d.y < 29)).toBe(true);
+    expect(numeralDots(12).cols).toBe(11 + 2 + 19);
+    expect(numeralWidth(4, 290)).toBeCloseTo(49 * 10, 6);
+  });
+
+  it('each dot pops on the wave, overshoots once, settles, and leaves right to left', () => {
+    const d = { x: 0, y: 0 };
+    expect(dotAt(d, 49, 0, 0, 9)).toMatchObject({ scale: 0, opacity: 0 });
+    const peak = Math.max(...[0.15, 0.2, 0.25, 0.3].map((t) => dotAt(d, 49, t, 0, 9).scale));
+    expect(peak).toBeGreaterThan(1);
+    expect(dotAt(d, 49, 2, 0, 9)).toEqual({ scale: 1, opacity: 1, fresh: false });
+    // A dot on the right lands later and leaves earlier.
+    const right = { x: 48, y: 0 };
+    expect(dotAt(right, 49, 0.3, 0, 9).scale).toBeLessThan(dotAt(d, 49, 0.3, 0, 9).scale);
+    expect(dotAt(right, 49, 9.2, 0, 9).scale).toBeLessThan(dotAt(d, 49, 9.2, 0, 9).scale);
+    expect(dotAt(d, 49, 10, 0, 9).scale).toBe(0);
   });
 });

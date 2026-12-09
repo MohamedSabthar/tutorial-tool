@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
 import {
   cutGaps,
+  OPENER_CLOSER,
   editPiece as editPieceOn,
   sfxCues,
   voiceSpans,
@@ -780,7 +781,8 @@ function Studio({ slug, preview }: { slug: string; preview: Preview | null }) {
   const sceneLooks = useMemo(
     () =>
       Object.entries(registry)
-        .filter(([, m]) => m.meta?.kind === 'scene')
+        // Openers and closers come from "Add opening and closing", not one by one.
+        .filter(([id, m]) => m.meta?.kind === 'scene' && !OPENER_CLOSER.has(id))
         .map(([id, m]) => {
           const d = (m.meta?.description ?? '').split(/(?<=\.)\s/)[0] ?? '';
           const own = !id.startsWith('core:');
@@ -804,6 +806,18 @@ function Studio({ slug, preview }: { slug: string; preview: Preview | null }) {
     void attempt(
       () => be.insertScene(at, component),
       `Added an explainer after step ${n}. Ask the agent to write its script.`,
+      true,
+    );
+  }
+  /** The opening and closing cards are in (any of them). */
+  const hasCards = !!timeline?.scenes.some(
+    (sc) => sc.kind === 'explainer' && OPENER_CLOSER.has(sc.component),
+  );
+  function addCards() {
+    controls.pause();
+    void attempt(
+      () => be.applyCards(title ?? slug),
+      hasCards ? 'Opening and closing updated from the series.' : 'Added the opening and closing cards.',
       true,
     );
   }
@@ -1481,6 +1495,16 @@ function Studio({ slug, preview }: { slug: string; preview: Preview | null }) {
                 }}
               >
                 Line up clicks with the voice…
+              </MenuItem>
+              <MenuItem
+                icon="film"
+                hint="Intro, part title and So far first; the next part's end card or the outro last"
+                onSelect={() => {
+                  setMenu(false);
+                  addCards();
+                }}
+              >
+                {hasCards ? 'Update the opening and closing' : 'Add opening and closing'}
               </MenuItem>
               <MenuSeparator />
               <MenuItem

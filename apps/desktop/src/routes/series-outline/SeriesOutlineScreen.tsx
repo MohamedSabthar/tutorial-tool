@@ -48,11 +48,6 @@ const LENGTHS: { value: Length; label: string }[] = BRIEF_LENGTHS.map((l) => ({
 const MINUTES: Record<Length, number> = { short: 1, medium: 2.5, long: 5 };
 const LENGTH_PILL: Record<Length, string> = { short: '~1 min', medium: '~2–3 min', long: '5+ min' };
 
-const OUTPUT_TEXTS: { key: 'titleCard' | 'endCard'; text: 'titleText' | 'endText'; label: string }[] = [
-  { key: 'titleCard', text: 'titleText', label: 'Title card line' },
-  { key: 'endCard', text: 'endText', label: 'End card line' },
-];
-
 /** Objectives are edited one per line. */
 const objectiveLines = (text: string) =>
   text
@@ -702,24 +697,13 @@ export function SeriesOutlineScreen({ slug, query }: { slug: string; query?: str
                   <label className="so-check">
                     <input
                       type="checkbox"
-                      checked={series.outputs.titleCard}
-                      onChange={(e) => setOutputs({ titleCard: e.target.checked })}
-                    />
-                    <span>
-                      <b>Episode number on the title card</b>
-                      <span className="so-small">“Part 2 of 4” above each title.</span>
-                    </span>
-                  </label>
-                  <label className="so-check">
-                    <input
-                      type="checkbox"
                       checked={series.outputs.recap && series.outputs.endCard}
                       onChange={(e) => setOutputs({ recap: e.target.checked, endCard: e.target.checked })}
                     />
                     <span>
                       <b>“Previously” and “Up next”</b>
                       <span className="so-small">
-                        A one-line recap at the start, a card naming the next episode at the end.
+                        A one-line recap at the start, an end card naming the next episode.
                       </span>
                     </span>
                   </label>
@@ -798,26 +782,25 @@ export function SeriesOutlineScreen({ slug, query }: { slug: string; query?: str
                           }
                         />
                       </div>
-                      {OUTPUT_TEXTS.filter((o) => series.outputs[o.key]).map((o) => (
-                        <div className="so-field" key={o.key}>
-                          <label className="so-lbl" htmlFor={`so-${o.text}`}>
-                            {o.label}
+                      {series.outputs.endCard && (
+                        <div className="so-field">
+                          <label className="so-lbl" htmlFor="so-link">
+                            Link on the end card
                           </label>
                           <input
-                            id={`so-${o.text}`}
+                            id="so-link"
                             className="ui-input ui-mono"
-                            key={`${o.text}:${series.outputs[o.text]}`}
-                            defaultValue={series.outputs[o.text]}
+                            key={`link:${series.outputs.link}`}
+                            defaultValue={series.outputs.link}
+                            maxLength={120}
                             onBlur={(e) => {
-                              const text = e.target.value.trim();
-                              if (text && text !== series.outputs[o.text]) setOutputs({ [o.text]: text });
+                              const link = e.target.value.trim();
+                              if (link !== series.outputs.link) setOutputs({ link });
                             }}
                           />
-                          <span className="so-small">
-                            {'{n}, {total}, {series} and {next} are filled in.'}
-                          </span>
+                          <span className="so-small">Optional, such as where the series lives.</span>
                         </div>
-                      ))}
+                      )}
                       <label className="so-check">
                         <input
                           type="checkbox"
@@ -825,8 +808,10 @@ export function SeriesOutlineScreen({ slug, query }: { slug: string; query?: str
                           onChange={(e) => setOutputs({ recapScene: e.target.checked })}
                         />
                         <span>
-                          <b>Recap explainer at the start of each episode</b>
-                          <span className="so-small">One scene designed once for the series, reused.</span>
+                          <b>So far card at the start of each episode</b>
+                          <span className="so-small">
+                            Earlier episodes tick off on a rail, and this one lights up.
+                          </span>
                         </span>
                       </label>
                       <label className="so-check">

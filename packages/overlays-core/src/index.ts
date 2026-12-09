@@ -27,6 +27,8 @@ import {
   skipMeta,
   Keystroke,
   keystrokeMeta,
+  NameCard,
+  nameCardMeta,
   TextLabel,
   textLabelMeta,
   TitleCard,
@@ -68,6 +70,7 @@ export const coreOverlays: Record<string, OverlayModule> = {
   'core:Skip': mod(skipMeta, Skip as OverlayModule['default']),
   'core:StepPin': mod(stepPinMeta, StepPin as OverlayModule['default']),
   'core:Cut': mod(cutMeta, Cut as OverlayModule['default']),
+  'core:NameCard': mod(nameCardMeta, NameCard as OverlayModule['default']),
 };
 
 /** Instance props with the component's defaults applied (throws on invalid props). */

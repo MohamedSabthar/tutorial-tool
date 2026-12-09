@@ -44,8 +44,8 @@ const tl = (segments: unknown[] = [{ kind: 'src', from: 0, to: 30 }], overlays: 
   });
 
 describe('autoOverlays', () => {
-  it('adds the pointer, one zoom per cluster of actions, blurs and a title card', () => {
-    const list = autoOverlays(tl(), events, { title: 'HTTP service' });
+  it('adds the pointer, one zoom per cluster of actions and blurs, but no title cards', () => {
+    const list = autoOverlays(tl(), events);
     expect(list.every((o) => o.author === 'auto' && o.id.startsWith('auto-'))).toBe(true);
     expect(list.map((o) => o.component)).toEqual([
       'core:Cursor',
@@ -64,64 +64,8 @@ describe('autoOverlays', () => {
     // Typing keeps the zoom for the typing time.
     expect(zooms[1]!.end).toBeCloseTo(12 + 9 / 14 + 1.2, 2);
     expect(list.find((o) => o.component === 'core:Blur')).toMatchObject({ start: 4, end: 30 });
-    // The first click (2 s) leaves no room for a title card that would cover it.
+    // Openers and closers are scenes now (core withCards), never overlays.
     expect(list.some((o) => o.component === 'core:TitleCard')).toBe(false);
-    const later = events.map((e) => ('stepId' in e && e.kind !== 'step-start' ? { ...e, t: e.t + 4 } : e));
-    const title = autoOverlays(tl(), later, { title: 'HTTP service' }).find(
-      (o) => o.component === 'core:TitleCard',
-    )!;
-    expect(title).toMatchObject({ start: 0.2, end: 3.2, props: { title: 'HTTP service' } });
-  });
-
-  it("puts a series part's number above the title, and an end card after the last action", () => {
-    const later = events.map((e) => ('stepId' in e && e.kind !== 'step-start' ? { ...e, t: e.t + 4 } : e));
-    const list = autoOverlays(tl(), later, {
-      title: 'HTTP service',
-      subtitle: 'First integration',
-      eyebrow: 'Part 2 of 5',
-      endCard: { eyebrow: 'Up next · Part 3 of 5', title: 'Map the data', subtitle: 'First integration' },
-    });
-    const [title, end] = list.filter((o) => o.component === 'core:TitleCard');
-    expect(title!.props).toEqual({
-      title: 'HTTP service',
-      subtitle: 'First integration',
-      eyebrow: 'Part 2 of 5',
-    });
-    // The last click is at 24 s of 30: the end card takes the last 3.5 s.
-    expect(end).toMatchObject({ id: 'auto-end', start: 26.5, end: 30, props: { title: 'Map the data' } });
-    // It never overlaps the title card.
-    const short = tl([{ kind: 'src', from: 0, to: 5 }]);
-    const quiet = events.filter((e) => e.kind === 'step-start');
-    const both = autoOverlays(short, quiet, { title: 'x', endCard: { title: 'Next' } }).filter(
-      (o) => o.component === 'core:TitleCard',
-    );
-    expect(both.map((o) => o.id)).toEqual(['auto-title']);
-    // It stays on the last recorded piece, not over an explainer after it.
-    const withExplainer = parseTimeline({
-      ...tl(),
-      scenes: [
-        ...tl().scenes,
-        {
-          id: 'x1',
-          kind: 'explainer',
-          component: 'core:CardDeck',
-          props: {},
-          narration: [],
-          beats: [],
-          duration: 5,
-        },
-      ],
-    });
-    const endOnRecording = autoOverlays(withExplainer, later, {
-      title: 'x',
-      endCard: { title: 'Next' },
-    }).find((o) => o.id === 'auto-end');
-    expect(endOnRecording).toMatchObject({ start: 26.5, end: 30 });
-    // No room after the last action: no end card.
-    const busy = events.map((e) => (e.kind === 'click' && e.t === 20 ? { ...e, t: 29.5 } : e));
-    expect(
-      autoOverlays(tl(), busy, { title: 'x', endCard: { title: 'Next' } }).some((o) => o.id === 'auto-end'),
-    ).toBe(false);
   });
 
   it('follows the timeline timing and skips actions that were cut', () => {

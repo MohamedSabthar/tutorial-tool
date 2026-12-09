@@ -21,7 +21,7 @@ export async function seriesSection(
   series: Series,
   partId: string,
   summary: PartSummary,
-  opts: { explainers?: boolean } = {},
+  _opts: { explainers?: boolean } = {},
 ): Promise<string> {
   const ctx = partContext(series, partId);
   if (!ctx) return '';
@@ -51,13 +51,12 @@ export async function seriesSection(
       ? `Next: part ${ctx.number + 1} · ${ctx.next.title}${ctx.next.goal ? ` (${ctx.next.goal.trim()})` : ''}. End with one line that leads into it, without teaching it.`
       : 'This is the last part: close the series with a line on what the viewer can now build.',
   );
-  if (series.outputs.recapScene && opts.explainers !== false)
-    lines.push(
-      '',
-      ctx.number === 1
-        ? `Recap explainer: from part 2 on, each part opens with a short explainer of what the series has built so far. Propose it here only if it helps part 1 too. If you make one, design it as series/${series.slug}/scenes/<Name>.tsx with props for what each part adds, so later parts reuse it.`
-        : `Recap explainer: propose an explainer at the start (after: "start") that recaps what earlier parts built, using the series' recap scene (list_scenes, series:<Name>) with this part's props. If there is none yet, design it as series/${series.slug}/scenes/<Name>.tsx with props for what each part adds, so later parts reuse it. Keep it to 2–3 beats.`,
-    );
+  lines.push(
+    '',
+    `Opening and closing: the video opens with the logo intro, the part title${
+      series.outputs.recapScene && ctx.number > 1 ? ' and a So far card listing the earlier parts' : ''
+    }, and ends on ${ctx.next && series.outputs.endCard ? 'an end card naming the next part' : 'the logo outro'}. The studio adds these; don't propose a title, recap or closing explainer of your own.`,
+  );
   if (series.notes.trim())
     lines.push('', 'Series notes (names, sample data and words every part uses):', '', series.notes.trim());
   return lines.join('\n');

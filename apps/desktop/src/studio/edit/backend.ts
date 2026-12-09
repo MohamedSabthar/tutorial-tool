@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   buildTimeMap,
+  CARD_LENGTH,
+  withCards,
   editPiece as editPieceOn,
   editRange as editRangeOn,
   insertExplainerScene,
@@ -59,6 +61,8 @@ export interface EditBackend {
   /** Inserts an explainer scene at output time `at` (freeze morphs in and out next to the recording). */
   insertScene: (at: number, component: string) => Promise<void>;
   removeScene: (sceneId: string) => Promise<void>;
+  /** Puts in the opening and closing cards (intro, part title, So far, end card or outro). */
+  applyCards: (title: string) => Promise<void>;
   /** Rebuilds the automatic overlays (pointer, clicks, zooms); overlays added by hand stay. */
   autoOverlays: () => Promise<{ count: number }>;
   /** Freezes where the voice runs longer than the action, speeds up what runs on. */
@@ -168,6 +172,7 @@ export function useEngineBackend(slug: string, enabled: boolean): EditBackend {
     insertScene: (at, component) =>
       track('Insert explainer', () => client!.call('scenes.insert', { slug, at: Math.round(at * 100) / 100, component })),
     removeScene: (sceneId) => track('Remove explainer', () => client!.call('scenes.remove', { slug, sceneId })),
+    applyCards: () => track('Add opening and closing', () => client!.call('cards.apply', { slug })),
     autoOverlays: async () => {
       let count = 0;
       await track('Automatic overlays', async () => {
@@ -200,8 +205,8 @@ function insertWithMorphs(t: Timeline, at: number, component: string): Timeline 
     props: {},
     narration: [],
     beats: [],
-    duration: 'auto',
-    estimatedDuration: 6,
+    duration: CARD_LENGTH[component] ?? 'auto',
+    estimatedDuration: CARD_LENGTH[component] ?? 6,
   });
   const i = next.scenes.findIndex((s) => s.id === sceneId);
   const before = next.scenes[i - 1];
@@ -322,6 +327,9 @@ export function useMockBackend(slug: string, enabled: boolean, seed?: (t: Timeli
       change('Edit script', (t) => ({ ...t, steps: t.steps.map((s) => (s.id === stepId ? { ...s, narration: text } : s)) })),
     insertScene: (at, component) => change('Insert explainer', (t) => insertWithMorphs(t, at, component)),
     removeScene: (sceneId) => change('Remove explainer', (t) => removeExplainerScene(t, sceneId)),
+    // The preview can't read the series: the part title shows the tutorial's title, ending on the outro.
+    applyCards: (title) =>
+      change('Add opening and closing', (t) => withCards(t, { partTitle: { series: '', title, part: 0 }, outro: true })),
     // The preview can't read the recording's clicks or re-time it: it reports what's there and changes nothing.
     autoOverlays: async () => {
       await new Promise((r) => setTimeout(r, 400));

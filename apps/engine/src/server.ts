@@ -26,6 +26,9 @@ import {
   RecorderEvent,
   withTake,
   insertExplainerScene,
+  CARD_LENGTH,
+  refreshCards as refreshCardProps,
+  withCards,
   outputRemapper,
   remapOutputItems,
   removeExplainerScene,
@@ -35,6 +38,7 @@ import {
   type PieceEdit,
 } from '@studio/core';
 import { ProjectStore } from './projects';
+import { cardPlan } from './seriesOutputs';
 import { SeriesStore } from './series';
 import { findClaude } from './claudeCode';
 import { registerMedia } from './media';
@@ -53,7 +57,6 @@ import { modelFor, PipelineManager } from './pipeline/machine';
 import { SeriesPlanner } from './seriesPlanner';
 import { SeriesContext } from './seriesContext';
 import { SeriesStarts } from './seriesStarts';
-import { cardOptions } from './seriesOutputs';
 import { WorkspaceGit } from './workspaceGit';
 import { knowledgeSummary, skillCoverage } from './brief';
 import { projectCard } from './cards';
@@ -304,19 +307,16 @@ export async function startEngine(opts: EngineOptions): Promise<Engine> {
     series: seriesStore,
     planSummary: async (project) => (await pipeline.get(project)).plan?.summary ?? null,
   });
-  /** A recorded part's title and end cards follow its series (order, titles, card settings). */
+  /** A part's opening and closing cards follow its series (titles, order, numbers, link). */
   const refreshCards = async (seriesSlug: string) => {
     for (const part of (await seriesStore.get(seriesSlug)).parts) {
       if (!part.project) continue;
       const { timeline } = await timelines.get(part.project).catch(() => ({ timeline: null }));
-      const take = timeline?.takes.at(-1);
-      if (!timeline || !take) continue;
-      const events = await readEvents(store.dir(part.project), take.events).catch(() => null);
-      if (!events) continue;
-      const opts = await cardOptions(store.dir(part.project), (await store.open(part.project)).project.title);
-      const next = withAutoOverlays(timeline, events, opts).overlays;
-      if (JSON.stringify(next) === JSON.stringify(timeline.overlays)) continue;
-      await timelines.patch(part.project, [{ op: 'replace', path: '/overlays', value: next }], {
+      if (!timeline) continue;
+      const plan = await cardPlan(store.dir(part.project), (await store.open(part.project)).project.title);
+      const next = refreshCardProps(timeline, plan);
+      if (next === timeline) continue;
+      await timelines.patch(part.project, [{ op: 'replace', path: '/scenes', value: next.scenes }], {
         author: 'auto',
         label: 'Series cards',
       });
@@ -358,10 +358,7 @@ export async function startEngine(opts: EngineOptions): Promise<Engine> {
     const { timeline } = await timelines.get(slug);
     let next = withCaptions(edit(timeline));
     const take = next.takes.at(-1);
-    if (take)
-      next = withAutoOverlays(next, await readEvents(store.dir(slug), take.events), {
-        ...(await cardOptions(store.dir(slug), (await store.open(slug)).project.title)),
-      });
+    if (take) next = withAutoOverlays(next, await readEvents(store.dir(slug), take.events));
     const keys = ['scenes', 'transitions', 'overlays', 'captions', 'annotations', 'voice'] as const;
     const patch = keys
       .filter((k) => JSON.stringify(next[k]) !== JSON.stringify(timeline[k]))
@@ -385,8 +382,9 @@ export async function startEngine(opts: EngineOptions): Promise<Engine> {
         props,
         narration: [],
         beats: [],
-        duration: duration ?? 'auto',
-        estimatedDuration: duration ?? 6,
+        // Cards have the kit's fixed length; other explainers follow their voice-over.
+        duration: duration ?? CARD_LENGTH[component] ?? 'auto',
+        estimatedDuration: duration ?? CARD_LENGTH[component] ?? 6,
       });
       sceneId = inserted.sceneId;
       const next = inserted.timeline;
@@ -707,11 +705,7 @@ export async function startEngine(opts: EngineOptions): Promise<Engine> {
       const take = timeline.takes.at(-1);
       if (!take) throw new RpcError('this project has no take yet', 'bad_request');
       const events = await readEvents(store.dir(slug), take.events);
-      const next = withAutoOverlays(
-        timeline,
-        events,
-        await cardOptions(store.dir(slug), (await store.open(slug)).project.title),
-      );
+      const next = withAutoOverlays(timeline, events);
       const r = await timelines.patch(slug, [{ op: 'replace', path: '/overlays', value: next.overlays }], {
         author: 'auto',
         label: 'Automatic overlays',
@@ -761,6 +755,10 @@ export async function startEngine(opts: EngineOptions): Promise<Engine> {
     }) =>
       (await insertScene(p.slug, p.at, p.component, p.props ?? {}, p.duration, p.transitions !== false))
         .state,
+    'cards.apply': async ({ slug }: { slug: string }) => {
+      const plan = await cardPlan(store.dir(slug), (await store.open(slug)).project.title);
+      return sceneEdit(slug, 'Add opening and closing', (tl) => withCards(tl, plan));
+    },
     'explainers.list': async ({ slug }: { slug: string }) => explainers.list(slug),
     'explainers.start': async ({ slug, at, brief }: { slug: string; at: number; brief: string }) =>
       explainers.start(slug, at, brief, true),
@@ -811,9 +809,7 @@ export async function startEngine(opts: EngineOptions): Promise<Engine> {
       const next = withCaptions(timeline);
       const take = timeline.takes.at(-1);
       const overlays = take
-        ? withAutoOverlays(next, await readEvents(store.dir(slug), take.events), {
-            ...(await cardOptions(store.dir(slug), (await store.open(slug)).project.title)),
-          }).overlays
+        ? withAutoOverlays(next, await readEvents(store.dir(slug), take.events)).overlays
         : next.overlays;
       return timelines.patch(
         slug,
@@ -963,9 +959,7 @@ export async function startEngine(opts: EngineOptions): Promise<Engine> {
         .split('\n')
         .filter(Boolean)
         .map((l) => RecorderEvent.parse(JSON.parse(l)));
-      const next = withAutoOverlays(withTake(timeline, take, events), events, {
-        ...(await cardOptions(store.dir(slug), (await store.open(slug)).project.title)),
-      });
+      const next = withAutoOverlays(withTake(timeline, take, events), events);
       return timelines.patch(
         slug,
         [

@@ -3,6 +3,12 @@ import { captionAt, captionEmphasis, captionLineAt } from '@studio/core';
 import {
   badgeAt,
   CAPTION,
+  ease,
+  fitTitle,
+  layout,
+  LINE_STAGGER,
+  MotionText,
+  segment,
   dipAt,
   DomLayer,
   POINTER,
@@ -38,85 +44,118 @@ type TitleCardProps = z.infer<typeof TitleCardProps>;
 export const titleCardMeta: OverlayMeta = {
   name: 'TitleCard',
   description:
-    'A Choreo Labs-styled title (eyebrow, orange rule, headline) on a midnight card, as a lower third or centred.',
+    'A title over the video as a plain beat (the section card look): the ground covers the frame and a few words rise word by word, centred. Only the title shows; eyebrow and subtitle are kept for older tutorials but not drawn. For openers use the Part title scene.',
   props: TitleCardProps,
   defaultDuration: 3,
 };
 
-export function TitleCard({ props, duration }: OverlayProps<TitleCardProps>) {
-  const scope = useGsap((tl) => {
-    tl.from('.panel', { autoAlpha: 0, x: -40, duration: 0.45, ease: theme.ease.out })
-      .from('.eyebrow', { autoAlpha: 0, y: 6, duration: 0.3 }, 0.15)
-      .from('.rule', { width: 0, duration: 0.4, ease: theme.ease.out }, 0.2)
-      .from('.sub', { autoAlpha: 0, y: 8, duration: 0.3 }, 0.35)
-      .to(
-        '.panel',
-        { autoAlpha: 0, x: -20, duration: theme.duration.exit, ease: theme.ease.in },
-        duration - theme.duration.exit,
-      );
-  }, []);
-  const center = props.placement === 'center';
+export function TitleCard({ props }: OverlayProps<TitleCardProps>) {
+  const { t, duration } = useOverlayTime();
+  const { colors } = useGround();
+  const veil = segment(t, 0, 0.3, ease.move) * (1 - segment(t, duration - 0.35, 0.35, ease.move));
+  const fit = fitTitle(props.title ?? '', { ladder: [{ size: 123, maxLines: 2 }] });
   return (
     <DomLayer>
-      <div ref={scope}>
-        <div
-          className="panel"
+      <div
+        style={{
+          position: 'absolute',
+          inset: 0,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          textAlign: 'center',
+          background: colors.ground,
+          opacity: veil,
+          fontFamily: videoTheme.font.sans,
+          color: colors.ink,
+        }}
+      >
+        <MotionText
+          t={t}
+          lines={fit.lines}
+          mode="word"
+          at={0.2}
+          outAt={Math.max(0.3, duration - 0.6)}
           style={{
-            position: 'absolute',
-            ...(center
-              ? { left: 0, right: 0, top: 380, textAlign: 'center' as const }
-              : { left: 96, bottom: 120 }),
-            fontFamily: theme.font.sans,
+            fontSize: fit.size,
+            fontWeight: 600,
+            letterSpacing: videoTheme.tracking.section,
+            lineHeight: 1.1,
+            alignItems: 'center',
           }}
-        >
-          <div
+        />
+      </div>
+    </DomLayer>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Name card (new)
+// ---------------------------------------------------------------------------
+
+const NameCardProps = z.object({
+  name: z.string().default('Alex Silva'),
+  /** One line. */
+  designation: z.string().default(''),
+  company: z.string().default(''),
+});
+type NameCardProps = z.infer<typeof NameCardProps>;
+
+export const nameCardMeta: OverlayMeta = {
+  name: 'Name card',
+  description:
+    'A lower third naming a person: name, designation and company each on their own line, in that order, arriving one after another. The designation stays on one line. Take it off before anything crosses it.',
+  props: NameCardProps,
+  defaultDuration: 4,
+};
+
+export function NameCard({ props }: OverlayProps<NameCardProps>) {
+  const { t, duration } = useOverlayTime();
+  const { colors } = useGround();
+  const out = Math.max(0.4, duration - 0.5);
+  const box = segment(t, 0, 0.4) * (1 - segment(t, out + 0.15, 0.35, ease.exit));
+  const rows = [
+    { text: props.name ?? '', size: 40, weight: 600, color: colors.ink },
+    { text: props.designation ?? '', size: 28, weight: 400, color: colors.muted },
+    { text: props.company ?? '', size: 28, weight: 400, color: colors.muted },
+  ].filter((r) => r.text);
+  return (
+    <DomLayer>
+      <div
+        style={{
+          position: 'absolute',
+          left: layout.margin,
+          // Sits on top of the caption zone, never in it.
+          top: 1080 - layout.captionZone - layout.gap.box,
+          transform: 'translateY(-100%)',
+          padding: layout.pad,
+          borderRadius: 19,
+          background: colors.card,
+          boxShadow: `0 19px 50px ${colors.shadow}`,
+          opacity: box,
+          fontFamily: videoTheme.font.sans,
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 4,
+        }}
+      >
+        {rows.map((r, i) => (
+          <MotionText
+            key={i}
+            t={t}
+            lines={[r.text]}
+            mode="line"
+            at={0.15 + i * LINE_STAGGER}
+            outAt={out + i * 0.04}
             style={{
-              display: 'inline-block',
-              background: 'rgba(5,10,28,0.92)',
-              border: '1px solid rgba(255,255,255,0.1)',
-              padding: '28px 40px 30px',
-              borderRadius: 18,
-              boxShadow: `0 34px 60px -34px rgba(31,79,255,0.8), ${theme.shadow}`,
-              textAlign: 'left',
+              fontSize: r.size,
+              fontWeight: r.weight,
+              color: r.color,
+              whiteSpace: 'nowrap',
+              lineHeight: 1.2,
             }}
-          >
-            {props.eyebrow && (
-              <div
-                className="eyebrow"
-                style={{
-                  fontSize: 20,
-                  fontWeight: 600,
-                  letterSpacing: '0.04em',
-                  textTransform: 'uppercase',
-                  color: theme.color.steelLight,
-                  marginBottom: 14,
-                }}
-              >
-                {props.eyebrow}
-              </div>
-            )}
-            <div
-              className="rule"
-              style={{ width: 54, height: 4, background: theme.color.orange, margin: '0 0 22px' }}
-            />
-            <div
-              style={{
-                fontSize: 56,
-                fontWeight: 600,
-                lineHeight: 1.05,
-                color: theme.color.white,
-                letterSpacing: '-0.04em',
-              }}
-            >
-              {props.title}
-            </div>
-            {props.subtitle && (
-              <div className="sub" style={{ marginTop: 14, fontSize: 26, color: theme.color.steelLight }}>
-                {props.subtitle}
-              </div>
-            )}
-          </div>
-        </div>
+          />
+        ))}
       </div>
     </DomLayer>
   );

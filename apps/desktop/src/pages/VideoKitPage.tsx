@@ -1,7 +1,11 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { coreScenes } from '@studio/scenes-core';
+import { StageTimeProvider } from '@studio/stage';
 import {
   fitTitle,
+  GroundContext,
   groundColors,
+  OverlayContext,
   layout,
   MotionText,
   TEXT_MOTION,
@@ -75,8 +79,102 @@ export function VideoKitPage() {
         </TileGrid>
       </Panel>
 
+      <Cards ground={ground} t={t} />
+
       <TitleTester ground={ground} t={t} />
     </Page>
+  );
+}
+
+/** The openers and closers, as the video plays them (step 14.5). */
+const CARD_TILES: { id: string; props: Record<string, unknown>; tokens: string[] }[] = [
+  { id: 'core:Intro', props: {}, tokens: ['4.2 s', 'logo only', 'once, at the start'] },
+  {
+    id: 'core:PartTitle',
+    props: { series: 'Agent builder training', title: 'Adding memory to your agent', part: 4 },
+    tokens: ['6.5 s', 'word by word 0.3 s', 'dot wave 0.5 s', 'settle ease'],
+  },
+  {
+    id: 'core:SoFar',
+    props: {
+      done: ['Set up the project', 'Build the first agent', 'Add tools'],
+      current: 'Adding memory',
+      line: 'Remember past chats',
+      part: 4,
+    },
+    tokens: ['8 s', 'rows 0.13 s apart', 'lights up 2.7 s'],
+  },
+  {
+    id: 'core:SoFar',
+    props: {
+      done: ['Set up the project', 'Build the first agent', 'Add tools', 'Adding memory', 'Debugging'],
+      current: 'Going live',
+      line: 'Deploy and watch it',
+      part: 6,
+    },
+    tokens: ['8 s', 'part 5 on: scroll 2.2 s', 'fades 100/55/25%'],
+  },
+  {
+    id: 'core:SectionCard',
+    props: { text: 'Where tools live' },
+    tokens: ['4.5 s', 'centred', 'word by word'],
+  },
+  {
+    id: 'core:EndCard',
+    props: { title: 'Debugging your agent', part: 5, link: 'choreolabs.com/learn' },
+    tokens: ['6 s', 'NEXT · PART', 'link pill 0.9 s', 'logo 1.2 s'],
+  },
+  { id: 'core:Outro', props: {}, tokens: ['4.4 s', 'last part only', 'nothing after it'] },
+];
+
+function Cards({ ground, t }: { ground: Ground; t: number }) {
+  // Empty: every card loops at its own length. A number holds every card at that second.
+  const [at, setAt] = useState('');
+  const held = at === '' ? null : Number(at);
+  return (
+    <Panel title="Openers and closers">
+      <Field label="Hold at second" hint="Empty plays each card on a loop.">
+        {(id) => (
+          <Input
+            id={id}
+            type="number"
+            min={0}
+            step={0.1}
+            value={at}
+            style={{ maxWidth: 140 }}
+            onChange={(e) => setAt(e.target.value)}
+          />
+        )}
+      </Field>
+      <TileGrid>
+        {CARD_TILES.map((tile, i) => {
+          const mod = coreScenes[tile.id];
+          const Scene = mod?.default;
+          const duration = mod?.meta.defaultDuration ?? 5;
+          if (!Scene) return null;
+          const local = held ?? t % (duration + 0.6);
+          return (
+            <Tile
+              key={i}
+              ground={ground}
+              name={mod.meta.name}
+              note={(mod.meta.description ?? '').split(/(?<=\.)\s/)[0]}
+              tokens={tile.tokens}
+            >
+              <StageTimeProvider
+                value={{ t: Math.min(local, duration), fps: 30, width: 1920, height: 1080, mode: 'preview' }}
+              >
+                <OverlayContext.Provider value={{ id: `kit-${i}`, start: 0, end: duration, anchor: null }}>
+                  <GroundContext.Provider value={ground}>
+                    <Scene props={tile.props} duration={duration} />
+                  </GroundContext.Provider>
+                </OverlayContext.Provider>
+              </StageTimeProvider>
+            </Tile>
+          );
+        })}
+      </TileGrid>
+    </Panel>
   );
 }
 

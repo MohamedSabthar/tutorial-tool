@@ -4,3 +4,5 @@ export * from './text';
 export * from './title';
 export * from './recording';
 export * from './pointing';
+export * from './numeral';
+export { DOT_DIGITS } from './dotDigits';

@@ -6,6 +6,20 @@ import DepthLayers, { meta as depthLayersMeta } from './DepthLayers';
 import BlueprintFlow, { meta as blueprintFlowMeta } from './BlueprintFlow';
 import LayeredPanels, { meta as layeredPanelsMeta } from './LayeredPanels';
 import CodeTrace, { meta as codeTraceMeta } from './CodeTrace';
+import {
+  EndCard,
+  endCardMeta,
+  Intro,
+  introMeta,
+  Outro,
+  outroMeta,
+  PartTitle,
+  partTitleMeta,
+  SectionCard,
+  sectionCardMeta,
+  SoFar,
+  soFarMeta,
+} from './cards';
 
 export const PACKAGE = {
   name: '@studio/scenes-core',
@@ -16,6 +30,7 @@ export { BlueprintFlow, LayeredPanels, CodeTrace, CardDeck, TermSpotlight, Bluep
 export { FlowProps } from './flow';
 export { ConceptProps } from './concepts';
 export { ArchitectureProps } from './architecture';
+export { EndCardProps, PartTitleProps, SectionCardProps, SoFarProps, soFarTimes } from './cards';
 
 /** Built-in explainer scenes by component id (`core:BlueprintFlow`, …). */
 export const coreScenes: Record<string, OverlayModule> = {
@@ -26,6 +41,12 @@ export const coreScenes: Record<string, OverlayModule> = {
   'core:TermSpotlight': { default: TermSpotlight, meta: termSpotlightMeta } as OverlayModule,
   'core:BlueprintDive': { default: BlueprintDive, meta: blueprintDiveMeta } as OverlayModule,
   'core:DepthLayers': { default: DepthLayers, meta: depthLayersMeta } as OverlayModule,
+  'core:Intro': { default: Intro, meta: introMeta } as OverlayModule,
+  'core:PartTitle': { default: PartTitle, meta: partTitleMeta } as OverlayModule,
+  'core:SoFar': { default: SoFar, meta: soFarMeta } as OverlayModule,
+  'core:SectionCard': { default: SectionCard, meta: sectionCardMeta } as OverlayModule,
+  'core:EndCard': { default: EndCard, meta: endCardMeta } as OverlayModule,
+  'core:Outro': { default: Outro, meta: outroMeta } as OverlayModule,
 };
 
 /**

@@ -319,7 +319,7 @@ describe('where parts start', () => {
 describe('series outputs', () => {
   it('fills the cards, the doc links and the index from the series', async () => {
     const { ProjectStore } = await import('../src/projects');
-    const { cardOptions, docSeries, recapNarration, writeSeriesIndex } = await import('../src/seriesOutputs');
+    const { cardPlan, docSeries, recapNarration, writeSeriesIndex } = await import('../src/seriesOutputs');
     const { renderMarkdown } = await import('@studio/exporters');
     const { readFile, mkdir, writeFile } = await import('node:fs/promises');
     const projects = new ProjectStore(dir);
@@ -339,14 +339,20 @@ describe('series outputs', () => {
     s = await store.save({ ...s, parts, outline: 'approved' });
     const [one, two, three] = parts.map((p) => projects.dir(p.project));
 
-    expect(await cardOptions(two!, 'Call an API')).toEqual({
-      title: 'Call an API',
-      subtitle: 'Your first integration',
-      eyebrow: 'Part 2 of 3',
-      endCard: { eyebrow: 'Up next · Part 3 of 3', title: 'Store it', subtitle: 'Your first integration' },
+    expect(await cardPlan(two!, 'Call an API')).toEqual({
+      partTitle: { series: 'Your first integration', title: 'Call an API', part: 2 },
+      soFar: { done: ['Create an HTTP service'], current: 'Call an API', line: expect.any(String), part: 2 },
+      end: { title: 'Store it', part: 3, link: '' },
+      outro: false,
     });
-    expect((await cardOptions(three!, 'Store it')).endCard).toBeUndefined();
-    expect(await cardOptions(path.join(dir, 'projects', 'nope'), 'Alone')).toEqual({ title: 'Alone' });
+    // The last part ends on the outro; a project outside a series gets intro, title and outro.
+    expect(await cardPlan(three!, 'Store it')).toMatchObject({ outro: true });
+    expect((await cardPlan(three!, 'Store it')).end).toBeUndefined();
+    expect((await cardPlan(one!, 'Create an HTTP service')).soFar).toBeUndefined();
+    expect(await cardPlan(path.join(dir, 'projects', 'nope'), 'Alone')).toEqual({
+      partTitle: { series: '', title: 'Alone', part: 0 },
+      outro: true,
+    });
     expect(await recapNarration(two!)).toBe(true);
 
     const md = renderMarkdown({ title: 'Call an API', steps: [], series: (await docSeries(two!))! });
@@ -368,8 +374,7 @@ describe('series outputs', () => {
         recap: false,
       },
     });
-    expect(await cardOptions(two!, 'Call an API')).toMatchObject({ endCard: { eyebrow: 'Next: Store it' } });
-    expect((await cardOptions(two!, 'Call an API')).eyebrow).toBeUndefined();
+    expect((await cardPlan(two!, 'Call an API')).end).toEqual({ title: 'Store it', part: 3, link: '' });
     expect(await docSeries(two!)).toEqual({ part: 'Part 2 of 3', series: 'Your first integration' });
     expect(await recapNarration(two!)).toBe(false);
     expect(await writeSeriesIndex(one!)).toBeNull();
@@ -438,16 +443,15 @@ describe('designed explainers', () => {
     expect(await ex.storyboardInstruction(single.slug, job)).toContain('reuse a built-in or library scene');
   });
 
-  it("asks later parts to reuse the series' recap scene, unless the part has no explainers", async () => {
+  it('tells the agent the studio adds the opening and closing cards, So far only after part 1', async () => {
     const { seriesSection } = await import('../src/seriesContext');
     let s = applySeriesPlan(await store.create({ topic: 'x', product: 'p' }), plan);
     s = { ...s, parts: s.parts.map((p, i) => ({ ...p, project: `proj-${i + 1}` })) };
-    expect(await seriesSection(s, 'p2', async () => null)).toContain("using the series' recap scene");
-    expect(await seriesSection(s, 'p1', async () => null)).toContain('from part 2 on');
-    expect(await seriesSection(s, 'p2', async () => null, { explainers: false })).not.toContain(
-      'Recap explainer',
-    );
+    const two = await seriesSection(s, 'p2', async () => null);
+    expect(two).toContain('So far card');
+    expect(two).toContain("don't propose a title, recap or closing explainer");
+    expect(await seriesSection(s, 'p1', async () => null)).not.toContain('So far card');
     s = { ...s, outputs: { ...s.outputs, recapScene: false } };
-    expect(await seriesSection(s, 'p2', async () => null)).not.toContain('Recap explainer');
+    expect(await seriesSection(s, 'p2', async () => null)).not.toContain('So far card');
   });
 });

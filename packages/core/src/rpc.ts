@@ -250,6 +250,11 @@ export const rpcMethods = {
     }),
     result: TimelineState,
   },
+  /**
+   * Puts the opening and closing cards in (intro, part title, So far, then the end card or the
+   * outro), worked out from the project's series; replaces earlier ones.
+   */
+  'cards.apply': { params: z.object({ slug: z.string() }), result: TimelineState },
   /** Explainers being made with the agent (storyboards waiting for review, builds). */
   'explainers.list': { params: z.object({ slug: z.string() }), result: z.array(ExplainerJob) },
   /** Inserts a placeholder explainer at `at` and asks the agent for a storyboard from `brief`. */

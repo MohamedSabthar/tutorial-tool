@@ -28,6 +28,8 @@ const TimeContext = createContext<StageTime>({ t: 0, fps: 30, width: 1920, heigh
 
 /** The current stage time. Overlays and scenes must read time only from here. */
 export const useStageTime = () => useContext(TimeContext);
+/** Supplies the stage clock outside a Stage (dev pages that draw one scene at a set time). */
+export const StageTimeProvider = TimeContext.Provider;
 
 /** Frame index for the current time (snapped to fps). */
 export const useFrame = () => {

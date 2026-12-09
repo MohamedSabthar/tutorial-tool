@@ -1,8 +1,7 @@
 import { existsSync } from 'node:fs';
 import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { fillCardText, partContext, Project, Series, type SeriesPart } from '@studio/core';
-import type { AutoOptions } from './autoOverlays';
+import { partContext, Project, Series, type CardPlan, type SeriesPart } from '@studio/core';
 
 /**
  * How a series shows in a part's outputs: the title and end cards, the recap narration and the
@@ -32,26 +31,32 @@ export async function seriesOf(projectDir: string): Promise<PartOfSeries | null>
   }
 }
 
-/** The automatic title card (with the part number) and end card (the next part) for a project. */
-export async function cardOptions(projectDir: string, title: string): Promise<AutoOptions> {
+/**
+ * What a project's video opens and closes with: the intro, its part title (series line, title,
+ * part number), So far on later parts, and the next part's end card, or the outro on the last
+ * part (and on a video outside a series).
+ */
+export async function cardPlan(projectDir: string, title: string): Promise<CardPlan> {
   const s = await seriesOf(projectDir);
-  if (!s) return { title };
+  if (!s) return { partTitle: { series: '', title, part: 0 }, outro: true };
   const { outputs } = s.series;
-  const { number, total, next } = s.ctx;
-  const vars = { total, series: s.series.title, ...(next ? { next: next.title } : {}) };
+  const { number, previous, next, part } = s.ctx;
+  const firstSentence = part.goal.split(/(?<=[.!?])\s/)[0]?.trim() ?? '';
   return {
-    title,
-    subtitle: s.series.title,
-    ...(outputs.titleCard ? { eyebrow: fillCardText(outputs.titleText, { ...vars, n: number }) } : {}),
-    ...(outputs.endCard && next
+    partTitle: { series: s.series.title, title, part: number },
+    ...(outputs.recapScene && previous.length
       ? {
-          endCard: {
-            eyebrow: fillCardText(outputs.endText, { ...vars, n: number + 1 }),
-            title: next.title,
-            subtitle: s.series.title,
+          soFar: {
+            done: previous.map((p) => p.title),
+            current: part.title,
+            // One short line at most; a long goal would crowd the rail.
+            line: firstSentence.length <= 40 ? firstSentence.replace(/[.!?]$/, '') : '',
+            part: number,
           },
         }
       : {}),
+    ...(outputs.endCard && next ? { end: { title: next.title, part: number + 1, link: outputs.link } } : {}),
+    outro: !next,
   };
 }
 

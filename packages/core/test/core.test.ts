@@ -317,6 +317,9 @@ describe('captions', () => {
 });
 
 import {
+  CARD_LENGTH,
+  refreshCards,
+  withCards,
   insertExplainerScene,
   removeExplainerScene,
   buildTimeMap as tmFor,
@@ -356,6 +359,39 @@ describe('explainer scenes in the timeline', () => {
     duration: 5,
     estimatedDuration: 5,
   };
+
+  it('puts the opening and closing cards in, with their own time, and replaces them on a rerun', () => {
+    const plan = {
+      partTitle: { series: 'Training', title: 'Adding memory', part: 4 },
+      soFar: { done: ['One', 'Two', 'Three'], current: 'Adding memory', line: '', part: 4 },
+      end: { title: 'Debugging', part: 5, link: 'choreolabs.com/learn' },
+      outro: false,
+    };
+    const tl = withCards(base(), plan);
+    const kinds = tl.scenes.map((sc) => (sc.kind === 'explainer' ? sc.component : sc.kind));
+    expect(kinds).toEqual(['core:Intro', 'core:PartTitle', 'core:SoFar', 'recording', 'core:EndCard']);
+    const lead = CARD_LENGTH['core:Intro']! + CARD_LENGTH['core:PartTitle']! + CARD_LENGTH['core:SoFar']!;
+    expect(tmFor(tl).duration).toBeCloseTo(30 + lead + CARD_LENGTH['core:EndCard']!, 3);
+    // Everything on the recording moved later by the opening cards.
+    expect(tl.overlays.find((o) => o.id === 'late')!.start).toBeCloseTo(12 + lead, 3);
+    expect(tl.captions[0]!.start).toBeCloseTo(15 + lead, 3);
+    // Running it again replaces the cards; the last part ends on the outro.
+    const again = withCards(tl, { partTitle: plan.partTitle, outro: true });
+    const kinds2 = again.scenes.map((sc) => (sc.kind === 'explainer' ? sc.component : sc.kind));
+    expect(kinds2).toEqual(['core:Intro', 'core:PartTitle', 'recording', 'core:Outro']);
+    expect(again.overlays.find((o) => o.id === 'late')!.start).toBeCloseTo(12 + 4.2 + 6.5, 3);
+    // A series change updates the cards' words in place.
+    const renamed = refreshCards(again, {
+      ...plan,
+      partTitle: { ...plan.partTitle, title: 'Memory' },
+      outro: true,
+    });
+    const pt = renamed.scenes.find((sc) => sc.kind === 'explainer' && sc.component === 'core:PartTitle');
+    expect(pt && pt.kind === 'explainer' && pt.props.title).toBe('Memory');
+    expect(
+      refreshCards(renamed, { ...plan, partTitle: { ...plan.partTitle, title: 'Memory' }, outro: true }),
+    ).toBe(renamed);
+  });
 
   it('splits the recording at the insert point and moves later items with their content', () => {
     const { timeline: tl, sceneId } = insertExplainerScene(base(), 9, explainer);

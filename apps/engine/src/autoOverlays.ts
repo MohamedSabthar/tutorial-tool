@@ -79,28 +79,15 @@ export function zoomFor(stageBox: Rect): number {
   return Math.round(Math.min(1.55, Math.max(1.25, fill)) * 100) / 100;
 }
 
-export interface AutoOptions {
-  /** Tutorial title for the opening TitleCard (none when empty). */
-  title?: string;
-  subtitle?: string;
-  /** A small line above the title (a series part's "Part 2 of 5"). */
-  eyebrow?: string;
-  /** A closing TitleCard over the last seconds (a series part's next part). */
-  endCard?: { eyebrow?: string; title: string; subtitle?: string };
-}
-
 /**
  * The default edit, derived from the recorder's events: the pointer (Cursor + ClickRipple),
  * a short Zoom on each cluster of clicks and typing, a Blur over every `tut.mask` area, a
- * FastForward badge wherever the timing fit plays the take faster, and a TitleCard on the first
- * step. Times are output times of the current timeline, so this runs
+ * 2× badge wherever the timing fit plays the take faster, and a dip and skipped label at cuts.
+ * Openers and closers are scenes (see core's withCards), not overlays. Times are output times
+ * of the current timeline, so this runs
  * again whenever the timeline's timing changes (take registered, timing fit).
  */
-export function autoOverlays(
-  tl: Timeline,
-  events: RecorderEvent[],
-  opts: AutoOptions = {},
-): OverlayInstance[] {
+export function autoOverlays(tl: Timeline, events: RecorderEvent[]): OverlayInstance[] {
   const take = tl.takes.at(-1);
   if (!take) return [];
   const tm = buildTimeMap(tl);
@@ -269,55 +256,6 @@ export function autoOverlays(
       author: 'auto',
     });
 
-  // A title card over the start of the first step, gone before the first action so it never
-  // covers what is being clicked.
-  const firstStep = tl.steps[0];
-  const titleAt = firstStep ? out(firstStep.from) : undefined;
-  const firstAction = actions.map((a) => out(a.t)).find((t) => t !== undefined);
-  const titleEnd = Math.min(tm.duration, (titleAt ?? 0) + 3.2, (firstAction ?? Infinity) - ZOOM_IN);
-  if (opts.title && titleAt !== undefined && titleEnd - titleAt >= 1.5) {
-    result.push({
-      id: 'auto-title',
-      component: 'core:TitleCard',
-      start: r3(titleAt + 0.2),
-      end: r3(titleEnd),
-      layer: 60,
-      props: {
-        title: opts.title,
-        ...(opts.subtitle ? { subtitle: opts.subtitle } : {}),
-        ...(opts.eyebrow ? { eyebrow: opts.eyebrow } : {}),
-      },
-      author: 'auto',
-    });
-  }
-
-  // The end card over the last seconds, after the last action so it never covers a click.
-  const lastAction = actions
-    .map((a) => out(a.t))
-    .filter((t): t is number => t !== undefined)
-    .reduce((m, t) => Math.max(m, t), -Infinity);
-  // It sits on the last recorded piece, never over an explainer after it.
-  const lastRec = [...tm.scenes].reverse().find((sc) => sc.kind === 'recording');
-  const recEnd = lastRec?.end ?? tm.duration;
-  const titleCard = result.find((o) => o.id === 'auto-title');
-  const endStart = Math.max(
-    recEnd - 3.5,
-    lastRec?.start ?? 0,
-    lastAction + 0.6,
-    titleCard ? titleCard.end + 0.4 : 0,
-  );
-  if (opts.endCard && recEnd - endStart >= 1.5) {
-    const { eyebrow, title, subtitle } = opts.endCard;
-    result.push({
-      id: 'auto-end',
-      component: 'core:TitleCard',
-      start: r3(endStart),
-      end: r3(recEnd),
-      layer: 60,
-      props: { title, ...(subtitle ? { subtitle } : {}), ...(eyebrow ? { eyebrow } : {}) },
-      author: 'auto',
-    });
-  }
   return result;
 }
 
@@ -325,8 +263,8 @@ export function autoOverlays(
  * Replaces the timeline's automatic overlays (author "auto", id "auto-…") with fresh ones. An
  * automatic overlay the user edited keeps its id but became theirs; its fresh twin is skipped.
  */
-export function withAutoOverlays(tl: Timeline, events: RecorderEvent[], opts: AutoOptions = {}): Timeline {
+export function withAutoOverlays(tl: Timeline, events: RecorderEvent[]): Timeline {
   const kept = tl.overlays.filter((o) => !(o.author === 'auto' && o.id.startsWith('auto-')));
   const taken = new Set(kept.map((o) => o.id));
-  return { ...tl, overlays: [...kept, ...autoOverlays(tl, events, opts).filter((o) => !taken.has(o.id))] };
+  return { ...tl, overlays: [...kept, ...autoOverlays(tl, events).filter((o) => !taken.has(o.id))] };
 }

@@ -88,3 +88,32 @@ export function ChoreoLogo({
     </span>
   );
 }
+
+/** The "Choreo Labs" wordmark on its own; `height` is the wordmark's own height in px. */
+export function ChoreoWordmark({
+  height = 20,
+  color = 'currentColor',
+  style,
+}: {
+  height?: number;
+  color?: string;
+  style?: CSSProperties;
+}) {
+  return (
+    <span
+      role="img"
+      aria-label="Choreo Labs"
+      style={{
+        display: 'block',
+        width: height * WORDMARK_RATIO,
+        height,
+        background: color,
+        WebkitMaskImage: `url(${WORDMARK})`,
+        maskImage: `url(${WORDMARK})`,
+        WebkitMaskSize: '100% 100%',
+        maskSize: '100% 100%',
+        ...style,
+      }}
+    />
+  );
+}

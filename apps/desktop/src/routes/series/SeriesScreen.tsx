@@ -36,27 +36,21 @@ const BRIEF_FIELDS = [
 ] as const;
 
 const OUTPUT_OPTIONS: {
-  key: 'titleCard' | 'endCard' | 'recapScene' | 'recap' | 'links' | 'index';
+  key: 'endCard' | 'recapScene' | 'recap' | 'links' | 'index';
   label: string;
   hint: string;
-  text?: 'titleText' | 'endText';
+  link?: boolean;
 }[] = [
-  {
-    key: 'titleCard',
-    label: 'Part number on the title card',
-    hint: 'A small line above the title. The series name is the subtitle.',
-    text: 'titleText',
-  },
   {
     key: 'endCard',
     label: 'End card for the next part',
-    hint: 'The same card over the last seconds, naming the next part.',
-    text: 'endText',
+    hint: 'The last frame names the next part. The last part ends on the logo instead.',
+    link: true,
   },
   {
     key: 'recapScene',
-    label: 'Recap explainer at the start of each part',
-    hint: 'One scene the agent designs once for the series, such as a diagram that grows by one box per part.',
+    label: 'So far card at the start of each part',
+    hint: 'Earlier parts tick off on a rail, and this one lights up.',
   },
   {
     key: 'recap',
@@ -574,18 +568,18 @@ export function SeriesScreen({ slug }: { slug: string }) {
                 checked={series.outputs[o.key]}
                 onChange={(v) => void edit({ op: 'meta', outputs: { [o.key]: v } })}
               />
-              {o.text && series.outputs[o.key] && (
-                <Field label="Text" hint="{n}, {total}, {series} and {next} are filled in.">
+              {o.link && series.outputs[o.key] && (
+                <Field label="Link on the end card" hint="Optional, such as where the series lives.">
                   {(id) => (
                     <Input
                       id={id}
                       className="ui-mono"
-                      key={`${o.text}:${series.outputs[o.text!]}`}
-                      defaultValue={series.outputs[o.text!]}
+                      key={`link:${series.outputs.link}`}
+                      defaultValue={series.outputs.link}
+                      maxLength={120}
                       onBlur={(e) => {
-                        const text = e.target.value.trim();
-                        if (text && text !== series.outputs[o.text!])
-                          void edit({ op: 'meta', outputs: { [o.text!]: text } });
+                        const link = e.target.value.trim();
+                        if (link !== series.outputs.link) void edit({ op: 'meta', outputs: { link } });
                       }}
                     />
                   )}
