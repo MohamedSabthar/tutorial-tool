@@ -1395,7 +1395,7 @@ export class PipelineManager {
               if (!left) break;
               const parts = [
                 p!.review
-                  ? `${p!.review} storyboard${p!.review === 1 ? '' : 's'} waiting for your approval in the Studio`
+                  ? `${p!.review} storyboard${p!.review === 1 ? '' : 's'} waiting for your approval`
                   : '',
                 p!.storyboarding ? `${p!.storyboarding} being storyboarded` : '',
                 p!.building ? `${p!.building} being built` : '',

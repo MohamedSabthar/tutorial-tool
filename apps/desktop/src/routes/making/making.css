@@ -146,6 +146,12 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+.mk-storyboards {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
 .mk-side {
   display: flex;
   flex-direction: column;

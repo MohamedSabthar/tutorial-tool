@@ -15,6 +15,7 @@ import { formatDuration, navigate, TopBar } from '../frame';
 import { buildFeed, runningRow } from './feedRows';
 import { Feed } from './FeedPanel';
 import { LiveViewPanel } from './LiveViewPanel';
+import { ExplainerStoryboard, useExplainers } from '../storyboard/ExplainerStoryboard';
 import { useMakingModel, type MakingActions, type MakingModel } from './model';
 import {
   CuesCard,
@@ -93,6 +94,9 @@ function MakingView({ model, actions }: { model: MakingModel; actions: MakingAct
   const done = st?.status === 'done';
   const tone = done ? 'positive' : ended ? 'negative' : gate || needsPermission ? 'warning' : 'brand';
 
+  // Explainer storyboards waiting for the user (e.g. while post-production is redone): they are
+  // reviewed here, since the Studio isn't open while the run goes on.
+  const storyboards = useExplainers(model.slug).filter((j) => j.status === 'review');
   const groups = groupViews(st, now, needsPermission);
   const left = needsPermission ? null : minutesLeft(st, now);
   const since = st ? stageStartedAt(st) : null;
@@ -213,6 +217,12 @@ function MakingView({ model, actions }: { model: MakingModel; actions: MakingAct
                   editor={editor}
                   shot={shotsAt ? (id) => model.media(`.studio/shots/${id}.jpg`, shotsAt) : undefined}
                 />
+              ) : storyboards.length ? (
+                <section className="mk-storyboards" aria-label="Explainer storyboards to review">
+                  {storyboards.map((job) => (
+                    <ExplainerStoryboard key={job.sceneId} slug={model.slug} job={job} />
+                  ))}
+                </section>
               ) : (
                 <LiveViewPanel
                   live={model.live}
