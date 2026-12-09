@@ -1,7 +1,8 @@
 import { z } from 'zod';
 import {
-  CHOREO_MARK,
   CHOREO_MARK_VIEWBOX,
+  LOGO_SPIN,
+  markPlates,
   ChoreoLogo,
   ChoreoWordmark,
   DotNumeral,
@@ -548,9 +549,10 @@ export function SoFar({ props }: OverlayProps<SoFarProps>) {
 // ---------------------------------------------------------------------------
 
 /**
- * The logo sequence, drawn: the mark's nine plates turn in one after another in Cobalt, resolve
- * to Midnight Ink, and the wordmark lands beside them. Marketing's rendered sequence (3D plates)
- * isn't in the repo; this keeps its timing and ending so it can be swapped in later.
+ * The logo sequence, drawn: the mark arrives as a ball of plates spinning about its vertical axis
+ * (plates swinging round the back go thin and grey), slows and settles on the logo, then the
+ * wordmark wipes in beside it. Marketing's rendered sequence isn't in the repo; this keeps its
+ * motion, length and ending so it can be swapped in later.
  */
 function LogoSequence({ t, duration, outro }: { t: number; duration: number; outro: boolean }) {
   const { colors } = useGround();
@@ -560,7 +562,10 @@ function LogoSequence({ t, duration, outro }: { t: number; duration: number; out
   const start = outro ? 0.5 : 0;
   const fadeIn = outro ? segment(t, 0, 0.5, ease.move) : 1;
   const fadeOut = 1 - segment(t, duration - 0.8, 0.8, ease.move);
-  const resolve = segment(t, start + 1.3, 0.5, ease.move);
+  const spin = segment(t, start, LOGO_SPIN.duration, ease.enter);
+  const turn = -LOGO_SPIN.turns * 2 * Math.PI * (1 - spin);
+  const appear = segment(t, start, 0.35);
+  const grow = 0.86 + 0.14 * segment(t, start, 0.9, ease.enter);
   const word = segment(t, start + 1.6, 0.6);
   // Before the wordmark lands, the mark sits centred; it slides left to make room.
   // The whole lockup: mark, gap and wordmark (the deck's proportions).
@@ -573,26 +578,19 @@ function LogoSequence({ t, duration, outro }: { t: number; duration: number; out
         viewBox={CHOREO_MARK_VIEWBOX}
         width={markW}
         height={markH}
-        style={{ position: 'absolute', left: markX, top: H / 2 - markH / 2, overflow: 'visible' }}
+        style={{
+          position: 'absolute',
+          left: markX,
+          top: H / 2 - markH / 2,
+          overflow: 'visible',
+          opacity: appear,
+          transform: `scale(${grow})`,
+        }}
         aria-hidden="true"
       >
-        {CHOREO_MARK.map(([cx, cy, rx, ry], i) => {
-          const k = segment(t, start + i * 0.08, 0.7, ease.enter);
-          // A plate turning: it opens from edge-on (scaleY 0) and settles flat.
-          const turn = Math.cos((1 - k) * Math.PI * 0.5);
-          return (
-            <ellipse
-              key={i}
-              cx={cx}
-              cy={cy}
-              rx={rx}
-              ry={ry * turn}
-              fill={resolve > 0.5 ? colors.ink : colors.accent}
-              opacity={Math.min(1, k * 1.5)}
-              transform={`rotate(${(1 - k) * -18} ${cx} ${cy})`}
-            />
-          );
-        })}
+        {markPlates(turn).map((p, i) => (
+          <ellipse key={i} cx={p.cx} cy={p.cy} rx={p.rx} ry={p.ry} fill={colors.ink} opacity={p.opacity} />
+        ))}
       </svg>
       <ChoreoWordmark
         height={(markH * 137) / 182}
@@ -616,7 +614,7 @@ export const introMeta: OverlayMeta = {
   name: 'Intro',
   kind: 'scene',
   description:
-    'The Choreo Labs logo sequence, once at the very start of each video: the plates turn, the mark resolves, the wordmark lands, and the logo fades out. Never add text to it.',
+    'The Choreo Labs logo sequence, once at the very start of each video: the mark spins in as a ball of plates and settles, the wordmark lands, and the logo fades out. Never add text to it.',
   props: LogoProps,
   defaultDuration: 4.2,
 };

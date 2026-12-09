@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  CHOREO_MARK,
+  markPlates,
   dotAt,
   numeralDots,
   numeralWidth,
@@ -280,5 +282,27 @@ describe('dot numeral', () => {
     expect(dotAt(right, 49, 0.3, 0, 9).scale).toBeLessThan(dotAt(d, 49, 0.3, 0, 9).scale);
     expect(dotAt(right, 49, 9.2, 0, 9).scale).toBeLessThan(dotAt(d, 49, 9.2, 0, 9).scale);
     expect(dotAt(d, 49, 10, 0, 9).scale).toBe(0);
+  });
+});
+
+describe('logo spin', () => {
+  const sorted = (ps: { cx: number; cy: number }[]) =>
+    [...ps].sort((a, b) => a.cy - b.cy || a.cx - b.cx).map((p) => [Math.round(p.cx * 10) / 10, p.cy]);
+  it('rests on the logo, and whole turns land on it again', () => {
+    const logo = sorted(CHOREO_MARK.map(([cx, cy]) => ({ cx, cy })));
+    expect(sorted(markPlates(0))).toEqual(logo);
+    expect(sorted(markPlates(-3 * Math.PI))).not.toEqual(logo);
+    expect(sorted(markPlates(-4 * Math.PI))).toEqual(logo);
+    // At rest every plate faces the viewer at full size.
+    for (const p of markPlates(0)) expect(p.opacity).toBe(1);
+  });
+
+  it('plates turning to the back go thin and faint, and draw first', () => {
+    const half = markPlates(Math.PI / 2);
+    expect(half[0]!.depth).toBeLessThan(0);
+    expect(half[0]!.opacity).toBeLessThan(1);
+    const back = half[0]!;
+    const plate = CHOREO_MARK.find(([, cy]) => cy === back.cy)!;
+    expect(back.ry).toBeLessThan(plate[3]);
   });
 });

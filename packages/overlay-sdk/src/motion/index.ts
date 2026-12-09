@@ -6,3 +6,4 @@ export * from './recording';
 export * from './pointing';
 export * from './numeral';
 export { DOT_DIGITS } from './dotDigits';
+export * from './logo';
