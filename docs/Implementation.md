@@ -142,6 +142,12 @@ This is the step-by-step build plan for the design in [`PLAN.md`](./PLAN.md). Th
   - [x] 14.10 App surfaces, export, docs
 - [ ] **Phase 15: Reusable script portions**
   - [x] 15.1 Per-product script library (portions, verification, agent tools, Knowledge panel)
+- [ ] **Phase 16: Brand check**
+  - [x] 16.1 Measured brand pass (every frame, rules, report items, RPC)
+  - [ ] 16.2 Report panel in the editor (whole video or a range)
+  - [ ] 16.3 Send picked items to the agent (notes, Keep/Undo, re-measure)
+  - [ ] 16.4 Optional visual review by the agent
+  - [ ] 16.5 One verdict everywhere (check_video, QA, export warning, docs)
 
 ---
 
@@ -985,6 +991,34 @@ Each product keeps a library of reusable portions of recording scripts, so later
 
 ---
 
+## Phase 16: Brand check
+
+Every video the tool makes follows the demo-video identity, so all of them look alike. After editing, the user runs a brand check on the whole video or a range they give: the engine measures every frame against the identity's rules, the report lists what breaks them (with the frame and a box), and the user picks items to send to the agent, keeping or undoing each fix.
+
+### 16.1 Measured brand pass
+- The render page measures every overlay and scene in batches of frames without screenshots or seeking the recording: text (size, colour, font, weight, box, half-pixel placement), fills and lines, and a scene's background.
+- Rules (`BRAND_RULES` in core, `brandRules` in overlay-sdk): the text checklist, Sora 400/600, the ground's palette for text and fills, orange only as one small dot or rule, a flat ground with no gradients, the logo never typed; across frames, drift and text resting on half pixels; from the timeline, one pointer per target, callout length, the closing card and captions.
+- The same problem in consecutive frames is one item with a fingerprint; the frame at its start is drawn with its box. The report (`.studio/brand-check.json`) keeps ignored fingerprints for later runs; a range check replaces only the items in its range. RPC `brand.get`, `brand.check`, `brand.stop`, `brand.ignore`; events `brand.progress`, `brand.changed`.
+- **Done when:** a check of part 1 (v2) writes a report whose items are real problems.
+
+### 16.2 Report panel in the editor
+- A Brand check button in the editor bar opens the report: the whole video or a range (typed, dragged on the ruler, or from the playhead), progress with Stop, items grouped by rule with checkbox, time (seeks), picture, message, status and Ignore; out-of-date banner after edits.
+- **Done when:** a check runs from the editor and clicking an item seeks to it.
+
+### 16.3 Send picked items to the agent
+- Picked items become rect notes (with the composited frame and the guideline line) sent like any note; Keep re-measures them and marks them fixed or open; Undo opens them again.
+- **Done when:** two picked items are fixed by the agent and show as fixed after Keep.
+
+### 16.4 Optional visual review
+- A switch adds the agent's review by eye (contact sheets at steps, beats, transitions and overlays, against SKILL.md and the kit) through a review-only `report_brand_issue` tool; its items join the list as "By eye".
+- **Done when:** with the switch on, the agent's items appear next to the measured ones.
+
+### 16.5 One verdict everywhere
+- check_video and check_scene use the same rules, QA runs the measured pass, the export dialog warns about open items, and the skills name the brand check.
+- **Done when:** a video with an open item shows the warning at export.
+
+---
+
 ## Cross-cutting checklists
 
 **Every step:**
@@ -1228,3 +1262,4 @@ Record any change from `PLAN.md` here as we build. Give each entry the date, the
 | 2026-12-09 | 15.2 (fix 2) | A redo that restarts (resume, engine reload) reopened every explainer again, sending storyboards waiting for review back to storyboarding; the agent saw them saved and did nothing, so the run waited for ever. Now only finished explainers are reopened; those waiting for review or being built stay as they are, and the agent is skipped when nothing needs a storyboard or a speed fix | Bug found redoing part 1 |
 | 2026-12-09 | 14.10 (fix 7) | Text leaving with blur showed hard-edged rectangles: each `MotionText` line pushed through an `overflow: hidden` box, which cut the blurred glyphs at its top and bottom and clipped the blur at its sides. The line mask is now feathered (fades over 0.3 em above and below the line box) with 0.7 em room at the sides; negative margins keep the layout, and settled lines stay fully opaque | User feedback |
 | 2026-12-09 | 14.10 (fix 8) | The hold-frame zoom (4% ease-in over each freeze of 1 s or more) is now a per-video setting, off by default: timeline `holdZoom` (default false), the "Freeze zoom" button in the editor's bar next to Captions. With no speed-ups the sync pass freezes often, and a zoom on every freeze was too much; the user turns it on per video | User request |
+| 2026-12-09 | 16.1 | The brand pass measures every frame (the user's choice) without screenshots: the render page measures 30 frames per call and skips the recording's seek (only overlays and scenes are judged), so part 1 (v2, 2:19, 4,178 frames) takes 76 s and its 8 items take a second to draw. Noise found on the first run and removed: the cursor and click ring keep their own colours (the guideline leaves the cursor as it is), a moving shape is one item (its key is kind and colour, not position), the ground colour is allowed as text on Cobalt, and layout rules (cut off, overlap, box, margins, caption zone) skip text that moved since the previous frame, as they judge the resting layout. What it found on part 1 was real: Sora 500, an idle `bob` on five roadmap labels (drift), a bar growing under its label, and the video ending on `core:Intro` instead of the outro. The report's out-of-date check uses a hash of the timeline without notes, since the timeline version resets when the engine restarts. "Moves that don't end on their final value" is covered by the drift and half-pixel rules, not a separate rule | Plan (Phase 16) |

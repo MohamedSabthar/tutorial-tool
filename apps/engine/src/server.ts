@@ -76,6 +76,7 @@ import { DocWriter } from './docs';
 import { beforeBrowserLaunch, RenderHost } from '@studio/exporters/node';
 import { ensureChromium } from './runtime';
 import { ProductsRegistry } from './productsFile';
+import { BrandCheck } from './brandCheck';
 import { checkVideo } from './videoCheck';
 import { syncFrames, syncReport, syncText } from './syncCheck';
 import { productSkill, ScriptLibrary } from './scriptLibrary';
@@ -179,6 +180,16 @@ export async function startEngine(opts: EngineOptions): Promise<Engine> {
   // Composited frames for check_overlay (and later export); it needs the engine's own address.
   let listening = { port: 0, token };
   const headless = new HeadlessStage(() => listening);
+  const brand = new BrandCheck({
+    dir: (slug) => store.dir(slug),
+    timeline: async (slug) => (await timelines.get(slug)).timeline,
+    stage: {
+      audit: (slug, times, opts) => headless.audit(slug, times, opts),
+      render: (slug, times) => headless.render(slug, times),
+    },
+    progress: (p) => broadcast('brand.progress', p),
+    changed: (slug) => broadcast('brand.changed', { slug }),
+  });
   const runner = new Runner(
     store,
     workspace,
@@ -773,6 +784,21 @@ export async function startEngine(opts: EngineOptions): Promise<Engine> {
       const plan = await cardPlan(store.dir(slug), (await store.open(slug)).project.title);
       return sceneEdit(slug, 'Add opening and closing', (tl) => withCards(tl, plan));
     },
+    'brand.get': async ({ slug }: { slug: string }) => ({
+      report: await brand.get(slug),
+      running: brand.running(slug),
+    }),
+    'brand.check': async ({ slug, range }: { slug: string; range: { from: number; to: number } | null }) => {
+      await store.open(slug);
+      brand.start(slug, range);
+      return { started: true };
+    },
+    'brand.stop': async ({ slug }: { slug: string }) => {
+      brand.stop(slug);
+      return { ok: true };
+    },
+    'brand.ignore': async ({ slug, ids, ignore }: { slug: string; ids: string[]; ignore: boolean }) =>
+      brand.ignore(slug, ids, ignore),
     'explainers.list': async ({ slug }: { slug: string }) => explainers.list(slug),
     'explainers.start': async ({ slug, at, brief }: { slug: string; at: number; brief: string }) =>
       explainers.start(slug, at, brief, true),

@@ -20,6 +20,7 @@ import { Run } from './runs';
 import { ExplainerJob } from './explainers';
 import { ExportPlan, ExportSettings, ExportState } from './export';
 import { CaptureStatus } from './capture';
+import { BrandProgress, BrandRange, BrandReport } from './brand';
 
 /** A component in the shared overlay library (`overlays/index.json`). */
 export const LibraryEntry = z.object({
@@ -255,6 +256,26 @@ export const rpcMethods = {
    * outro), worked out from the project's series; replaces earlier ones.
    */
   'cards.apply': { params: z.object({ slug: z.string() }), result: TimelineState },
+  /** The last brand check of the video, or null before the first. */
+  'brand.get': {
+    params: z.object({ slug: z.string() }),
+    result: z.object({ report: BrandReport.nullable(), running: z.boolean() }),
+  },
+  /**
+   * Checks every frame of the video, or of `range` (output seconds), against the demo-video
+   * identity, in the background: `brand.progress` while it runs, `brand.changed` when the report
+   * is saved. A range replaces only the items inside it.
+   */
+  'brand.check': {
+    params: z.object({ slug: z.string(), range: BrandRange.nullable().default(null) }),
+    result: z.object({ started: z.boolean() }),
+  },
+  'brand.stop': { params: z.object({ slug: z.string() }), result: z.object({ ok: z.boolean() }) },
+  /** Ignores items (or stops ignoring them); ignoring carries over to later checks. */
+  'brand.ignore': {
+    params: z.object({ slug: z.string(), ids: z.array(z.string()).min(1), ignore: z.boolean() }),
+    result: BrandReport,
+  },
   /** Explainers being made with the agent (storyboards waiting for review, builds). */
   'explainers.list': { params: z.object({ slug: z.string() }), result: z.array(ExplainerJob) },
   /** Inserts a placeholder explainer at `at` and asks the agent for a storyboard from `brief`. */
@@ -781,6 +802,8 @@ export const rpcEvents = {
   'agent.event': AgentEvent,
   'runs.changed': z.object({ slug: z.string() }),
   'explainers.changed': z.object({ slug: z.string() }),
+  'brand.changed': z.object({ slug: z.string() }),
+  'brand.progress': BrandProgress,
   'agent.state': AgentStatus,
   'export.progress': ExportState,
   /** The newest rendered frame of a running export (a small JPEG, a few per second). */

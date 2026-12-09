@@ -1,6 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { parseTimeline, type Timeline } from '@studio/core';
-import { collectText, type TextSample } from '@studio/overlay-sdk';
+import {
+  collectShapes,
+  collectText,
+  frameBackground,
+  type FrameLook,
+  type TextSample,
+} from '@studio/overlay-sdk';
 import { canvasCommits, exportFrameReady, videosSettled } from '@studio/stage';
 import { useLatestTake } from '../useTake';
 import { resolveTimeline } from '../studio/resolve';
@@ -14,12 +20,33 @@ interface RenderRequest {
   timeline?: unknown;
   /** Overlay or scene ids whose visible text to measure for the guideline checks; '*' for all. */
   audit?: string[] | '*';
+  /** Measure everything the brand check needs (text, shapes, background) of every overlay and scene. */
+  look?: boolean;
+  /** Don't wait for the recording to seek (the brand check measures overlays and scenes only). */
+  fast?: boolean;
 }
 interface RenderResult {
   /** Overlay id or component → error message, for overlays that failed to load or render. */
   errors: Record<string, string>;
   /** Visible text per overlay or scene id, when the request asked for an audit. */
   audit?: Record<string, TextSample[]>;
+  /** Text, shapes and background per overlay or scene id, when the request asked for a look. */
+  look?: Record<string, FrameLook>;
+}
+
+/** The brand check's measurements of every overlay and scene on the stage. */
+function lookFrame(): Record<string, FrameLook> {
+  const surface = document.querySelector('[data-stage-surface]');
+  if (!surface) return {};
+  const out: Record<string, FrameLook> = {};
+  for (const el of surface.querySelectorAll('[data-overlay-id]')) {
+    const id = el.getAttribute('data-overlay-id')!;
+    const cur = (out[id] ??= { texts: [], shapes: [], bg: null });
+    cur.texts.push(...collectText(el, surface));
+    cur.shapes.push(...collectShapes(el, surface));
+    cur.bg ??= frameBackground(el, surface);
+  }
+  return out;
 }
 
 /** The text of the requested overlays and scenes, measured on the stage. */
@@ -39,6 +66,8 @@ declare global {
   interface Window {
     __studioReady?: boolean;
     __studioRender?: (req: RenderRequest) => Promise<RenderResult>;
+    /** Many frames in one call, measured for the brand check (no screenshots). */
+    __studioAudit?: (req: { times: number[] }) => Promise<{ t: number; errors: Record<string, string>; look: Record<string, FrameLook> }[]>;
   }
 }
 
@@ -60,6 +89,8 @@ export function RenderScreen({ slug }: { slug: string }) {
     t: number;
     timeline: Timeline | null;
     audit?: string[] | '*';
+    look?: boolean;
+    fast?: boolean;
     /** The canvases' commit counts before this request (export waits for the next commit). */
     commits: Map<number, number>;
     done: (r: RenderResult) => void;
@@ -83,10 +114,20 @@ export function RenderScreen({ slug }: { slug: string }) {
           t: r.t,
           timeline: r.timeline ? parseTimeline(r.timeline) : null,
           ...(r.audit ? { audit: r.audit } : {}),
+          ...(r.look ? { look: true } : {}),
+          ...(r.fast ? { fast: true } : {}),
           commits: canvasCommits(),
           done,
         });
       });
+    window.__studioAudit = async ({ times }) => {
+      const out = [];
+      for (const t of times) {
+        const r = await window.__studioRender!({ t, look: true, fast: true });
+        out.push({ t, errors: r.errors, look: r.look ?? {} });
+      }
+      return out;
+    };
     window.__studioReady = true;
     return () => {
       window.__studioReady = false;
@@ -105,7 +146,10 @@ export function RenderScreen({ slug }: { slug: string }) {
         if (wanted.every((c) => reg[c] || st[c]?.error) || performance.now() > until) break;
         await sleep(50);
       }
-      if (exportMode) {
+      if (req.fast) {
+        // Overlays and scenes only: one paint after the commit, no video seek.
+        await new Promise((r) => requestAnimationFrame(() => r(null)));
+      } else if (exportMode) {
         // Exact recorded frames, then one explicit draw (the canvas doesn't render on its own).
         await exportFrameReady(req.t, req.commits).catch((e: unknown) => {
           errors.current.recording = e instanceof Error ? e.message : String(e);
@@ -117,7 +161,11 @@ export function RenderScreen({ slug }: { slug: string }) {
         if (st[c]?.error) errors.current[c] = st[c]!.error!;
         else if (!reg[c]) errors.current[c] = 'the component did not load';
       }
-      req.done({ errors: { ...errors.current }, ...(req.audit ? { audit: auditFrame(req.audit) } : {}) });
+      req.done({
+        errors: { ...errors.current },
+        ...(req.audit ? { audit: auditFrame(req.audit) } : {}),
+        ...(req.look ? { look: lookFrame() } : {}),
+      });
     })();
     return () => {
       cancelled = true;

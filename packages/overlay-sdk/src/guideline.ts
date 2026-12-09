@@ -30,6 +30,14 @@ export interface TextSample {
   cut?: boolean;
   /** Shortened with an ellipsis (text-overflow). */
   truncated?: boolean;
+  /** The first font family it is set in (e.g. `Sora`), and its weight. */
+  font?: string;
+  weight?: number;
+  /**
+   * Drawn on a fractional pixel by a transform that doesn't scale (a move that hasn't ended on a
+   * whole pixel): its edges look soft, and it crawls when it moves slowly.
+   */
+  subpixel?: boolean;
 }
 
 export const GUIDELINE = {
@@ -57,37 +65,61 @@ const clip = (s: string) => {
   return one.length > 32 ? `${one.slice(0, 31)}…` : one;
 };
 
-/** Problems in one frame's text, one message per rule and text. */
-export function guidelineIssues(samples: readonly TextSample[], opts: GuidelineOptions = {}): string[] {
-  const out: string[] = [];
+/** Which guideline rule a text problem breaks. */
+export type TextRule =
+  | 'text-size'
+  | 'orange-text'
+  | 'truncated'
+  | 'cut-off'
+  | 'box-spill'
+  | 'box-padding'
+  | 'caption-zone'
+  | 'margins'
+  | 'top-margin'
+  | 'frame-edge'
+  | 'overlap';
+
+export interface TextFinding {
+  rule: TextRule;
+  message: string;
+  sample: TextSample;
+  /** The other text, for an overlap. */
+  other?: TextSample;
+}
+
+/** Problems in one frame's text, with the rule each breaks. */
+export function textFindings(samples: readonly TextSample[], opts: GuidelineOptions = {}): TextFinding[] {
+  const out: TextFinding[] = [];
   for (const s of samples) {
     const label = `"${clip(s.text)}"`;
+    const add = (rule: TextRule, message: string) => out.push({ rule, message, sample: s });
     if (s.size < GUIDELINE.minText - 0.5)
-      out.push(`${label} is ${Math.round(s.size)} px: nothing under ${GUIDELINE.minText} px at 1080p`);
+      add('text-size', `${label} is ${Math.round(s.size)} px: nothing under ${GUIDELINE.minText} px at 1080p`);
     if (GUIDELINE.orange.some((c) => s.color.replace(/\s+/g, ' ').startsWith(c.slice(0, -1))))
-      out.push(
+      add(
+        'orange-text',
         `${label} is orange: signal orange is only a small dot or rule, never text (use the ink or Cobalt)`,
       );
-    if (s.truncated) out.push(`${label} is shortened with "…": shorten the words or give it more room`);
+    if (s.truncated) add('truncated', `${label} is shortened with "…": shorten the words or give it more room`);
     if (s.cut)
-      out.push(`${label} is cut off by its container: it doesn't fit (shorten the words or grow the box)`);
+      add('cut-off', `${label} is cut off by its container: it doesn't fit (shorten the words or grow the box)`);
     if (s.box) {
       const b = s.box;
       if (s.x < b.x - 1 || s.y < b.y - 1 || s.x + s.w > b.x + b.w + 1 || s.y + s.h > b.y + b.h + 1)
-        out.push(`${label} spills out of its box: the box must grow with the text`);
+        add('box-spill', `${label} spills out of its box: the box must grow with the text`);
       else if (s.x - b.x < GUIDELINE.sidePad - 0.5 || b.x + b.w - (s.x + s.w) < GUIDELINE.sidePad - 0.5)
-        out.push(`${label} touches its box's border: keep 20 px padding on every side`);
+        add('box-padding', `${label} touches its box's border: keep 20 px padding on every side`);
     }
     // Position rules hold for the resting layout; a camera move may carry text past them.
     if (s.zoomed) continue;
     if (!opts.captionZone && s.y + s.h > GUIDELINE.captionTop + 1)
-      out.push(`${label} reaches into the caption zone (the bottom 15%, below y ${GUIDELINE.captionTop})`);
+      add('caption-zone', `${label} reaches into the caption zone (the bottom 15%, below y ${GUIDELINE.captionTop})`);
     if (opts.scene) {
       if (s.x < GUIDELINE.margin - 1 || s.x + s.w > 1920 - GUIDELINE.margin + 1)
-        out.push(`${label} is outside the 7% side margins (${GUIDELINE.margin} px)`);
-      if (s.y < GUIDELINE.top - 1) out.push(`${label} is closer than 5% to the top`);
+        add('margins', `${label} is outside the 7% side margins (${GUIDELINE.margin} px)`);
+      if (s.y < GUIDELINE.top - 1) add('top-margin', `${label} is closer than 5% to the top`);
     } else if (s.x < -1 || s.y < -1 || s.x + s.w > 1921 || s.y + s.h > 1081) {
-      out.push(`${label} is cut off by the frame edge`);
+      add('frame-edge', `${label} is cut off by the frame edge`);
     }
   }
   // Text over text: two runs drawn on top of each other.
@@ -99,9 +131,19 @@ export function guidelineIssues(samples: readonly TextSample[], opts: GuidelineO
       const h = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
       if (w <= 0 || h <= 0) continue;
       if (w * h > GUIDELINE.overlap * Math.min(a.w * a.h, b.w * b.h))
-        out.push(`"${clip(a.text)}" overlaps "${clip(b.text)}": move one of them or give them more room`);
+        out.push({
+          rule: 'overlap',
+          message: `"${clip(a.text)}" overlaps "${clip(b.text)}": move one of them or give them more room`,
+          sample: a,
+          other: b,
+        });
     }
-  return [...new Set(out)];
+  return out;
+}
+
+/** Problems in one frame's text, one message per rule and text. */
+export function guidelineIssues(samples: readonly TextSample[], opts: GuidelineOptions = {}): string[] {
+  return [...new Set(textFindings(samples, opts).map((f) => f.message))];
 }
 
 /**
@@ -220,6 +262,9 @@ export function collectText(root: Element, surface: Element): TextSample[] {
           ...(cs.textOverflow === 'ellipsis' && html.scrollWidth > html.clientWidth + 1
             ? { truncated: true }
             : {}),
+          font: cs.fontFamily.split(',')[0]!.replace(/["']/g, '').trim(),
+          weight: Number(cs.fontWeight) || 400,
+          ...(onSubpixel(el, surface) ? { subpixel: true } : {}),
         });
       }
     }
@@ -227,4 +272,108 @@ export function collectText(root: Element, surface: Element): TextSample[] {
   };
   walk(root);
   return out;
+}
+
+/** Whether a transform without scaling puts `el` on a fractional pixel (in the browser). */
+function onSubpixel(el: Element, surface: Element): boolean {
+  const frac = (v: number) => Math.abs(v - Math.round(v)) > 0.02;
+  for (let e: Element | null = el; e && e !== surface; e = e.parentElement) {
+    const tr = getComputedStyle(e).transform;
+    if (!tr || tr === 'none') continue;
+    const m = new DOMMatrixReadOnly(tr);
+    const scales = Math.abs(m.a - 1) > 0.001 || Math.abs(m.d - 1) > 0.001 || m.b !== 0 || m.c !== 0;
+    if (!scales && (frac(m.e) || frac(m.f))) return true;
+  }
+  return false;
+}
+
+/** A filled or stroked element, measured on the 1920 × 1080 stage. */
+export interface ShapeSample {
+  kind: 'fill' | 'stroke';
+  /** Computed CSS colour. */
+  color: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  /** Fills with a gradient or an image, rather than one flat colour. */
+  gradient?: boolean;
+}
+
+/**
+ * In the browser: the visible fills and strokes under `root` (HTML backgrounds and borders, SVG
+ * fills and strokes), for the colour rules. Elements under 90% opacity are skipped, like text.
+ */
+export function collectShapes(root: Element, surface: Element): ShapeSample[] {
+  const stage = surface.getBoundingClientRect();
+  const k = stage.width / 1920 || 1;
+  const out: ShapeSample[] = [];
+  const shown = (c: string) => {
+    if (!c || c === 'none' || c === 'transparent') return false;
+    const m = /rgba?\(([^)]+)\)/.exec(c);
+    if (!m) return !c.startsWith('url(');
+    const parts = m[1]!.split(/[ ,/]+/).filter(Boolean);
+    return parts.length < 4 || Number(parts[3]) > 0.05;
+  };
+  const opacity = (el: Element) => {
+    let o = 1;
+    for (let e: Element | null = el; e && e !== surface; e = e.parentElement) {
+      const cs = getComputedStyle(e);
+      if (cs.visibility === 'hidden' || cs.display === 'none') return 0;
+      o *= Number(cs.opacity);
+    }
+    return o;
+  };
+  const walk = (el: Element) => {
+    const r = el.getBoundingClientRect();
+    if (r.width > 0 && r.height > 0 && opacity(el) >= 0.9) {
+      const cs = getComputedStyle(el);
+      const at = { x: (r.left - stage.left) / k, y: (r.top - stage.top) / k, w: r.width / k, h: r.height / k };
+      if (el instanceof SVGElement) {
+        if (!(el instanceof SVGSVGElement) && !(el instanceof SVGGElement)) {
+          if (shown(cs.fill) && !cs.fill.startsWith('url(')) out.push({ kind: 'fill', color: cs.fill, ...at });
+          if (shown(cs.stroke) && parseFloat(cs.strokeWidth) > 0)
+            out.push({ kind: 'stroke', color: cs.stroke, ...at });
+        }
+      } else {
+        if (shown(cs.backgroundColor)) out.push({ kind: 'fill', color: cs.backgroundColor, ...at });
+        if (cs.backgroundImage.includes('gradient'))
+          out.push({ kind: 'fill', color: cs.backgroundImage.slice(0, 120), gradient: true, ...at });
+        for (const side of ['Top', 'Right', 'Bottom', 'Left'] as const)
+          if (
+            cs[`border${side}Style`] !== 'none' &&
+            parseFloat(cs[`border${side}Width`]) > 0 &&
+            shown(cs[`border${side}Color`])
+          ) {
+            out.push({ kind: 'stroke', color: cs[`border${side}Color`], ...at });
+            break;
+          }
+      }
+    }
+    for (const c of el.children) walk(c);
+  };
+  walk(root);
+  return out;
+}
+
+/**
+ * In the browser: the background of a full-frame scene under `root` (the first element that
+ * covers at least 90% of the stage), or null when nothing covers the frame.
+ */
+export function frameBackground(root: Element, surface: Element): { color: string; image: string } | null {
+  const stage = surface.getBoundingClientRect();
+  const find = (el: Element): { color: string; image: string } | null => {
+    const r = el.getBoundingClientRect();
+    if (r.width >= stage.width * 0.9 && r.height >= stage.height * 0.9) {
+      const cs = getComputedStyle(el);
+      if (cs.backgroundColor !== 'rgba(0, 0, 0, 0)' || cs.backgroundImage !== 'none')
+        return { color: cs.backgroundColor, image: cs.backgroundImage === 'none' ? '' : cs.backgroundImage.slice(0, 160) };
+    }
+    for (const c of el.children) {
+      const f = find(c);
+      if (f) return f;
+    }
+    return null;
+  };
+  return find(root);
 }

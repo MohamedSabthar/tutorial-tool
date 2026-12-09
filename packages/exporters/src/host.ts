@@ -57,6 +57,20 @@ export interface AuditText {
   truncated?: boolean;
 }
 
+/** One frame measured for the brand check (overlay-sdk `FrameLook` per overlay or scene id). */
+export interface AuditedFrame {
+  t: number;
+  errors: Record<string, string>;
+  look: Record<
+    string,
+    {
+      texts: (AuditText & { font?: string; weight?: number; subpixel?: boolean })[];
+      shapes: { kind: 'fill' | 'stroke'; color: string; x: number; y: number; w: number; h: number; gradient?: boolean }[];
+      bg: { color: string; image: string } | null;
+    }
+  >;
+}
+
 export interface RenderHostOptions {
   engine: () => { port: number; token: string };
   /** Where the app is served (resolved when a page opens), e.g. the Vite dev server or the engine. */
@@ -164,6 +178,31 @@ export class RenderHost {
         .locator('[data-stage-surface]')
         .screenshot({ type: 'png', animations: 'disabled' });
       out.push({ t, png, errors: res.errors, ...(res.audit ? { audit: res.audit } : {}) });
+    }
+    return out;
+  }
+
+  /**
+   * The brand check's measurements of many frames (text, shapes and background of every overlay
+   * and scene), without screenshots and without seeking the recording. Sent in batches;
+   * `progress` after each, and `signal` stops between batches.
+   */
+  async audit(
+    slug: string,
+    times: number[],
+    opts: { batch?: number; progress?: (done: number) => void; signal?: AbortSignal } = {},
+  ): Promise<AuditedFrame[]> {
+    const page = await this.page(slug);
+    const batch = opts.batch ?? 30;
+    const out: AuditedFrame[] = [];
+    for (let i = 0; i < times.length; i += batch) {
+      if (opts.signal?.aborted) throw new Error('stopped');
+      const part = await page.evaluate(
+        (req) => (window as unknown as { __studioAudit: (r: { times: number[] }) => Promise<AuditedFrame[]> }).__studioAudit(req),
+        { times: times.slice(i, i + batch) },
+      );
+      out.push(...part);
+      opts.progress?.(out.length);
     }
     return out;
   }

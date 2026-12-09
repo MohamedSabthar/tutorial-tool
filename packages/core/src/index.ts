@@ -30,3 +30,4 @@ export * from './sfx';
 export * from './pieces';
 export * from './silences';
 export * from './capture';
+export * from './brand';
