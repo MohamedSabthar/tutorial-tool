@@ -1,50 +1,63 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { RpcResult } from '@studio/core';
 import type { OverlayModule } from '@studio/overlay-sdk';
-import { Button, Chip, Panel, Segmented } from '@studio/ui';
+import { Button, Chip, Panel, Segmented, tokens } from '@studio/ui';
 import { useEngine } from '../engine';
 
 export const OVERLAY_DRAG_TYPE = 'application/x-studio-overlay';
 
+/** The video's light ground: the built-ins' previews are drawn on it, in the identity's colours. */
+const v = tokens.video.mist;
+const card = { background: v.card, boxShadow: `0 2px 6px ${v.shadow}` };
+
 /** Small icon-like previews for the built-ins; custom components get a generic tile. */
 const glyphs: Record<string, React.CSSProperties> = {
-  'core:Callout': { width: '62%', height: '44%', background: '#FFFFFF', borderRadius: 4 },
-  'core:Zoom': { width: '44%', height: '50%', border: '2px solid #AEB6C6', borderRadius: 4 },
-  'core:Arrow': { width: '50%', height: 4, background: '#FF4600', borderRadius: 2 },
-  'core:ClickRipple': { width: 22, height: 22, border: '3px solid #FF4600', borderRadius: '50%' },
-  'core:TitleCard': { width: '70%', height: '30%', background: '#14225A', borderLeft: '4px solid #FF4600' },
-  'core:Highlight': { width: 24, height: 24, borderRadius: 6, boxShadow: '0 0 0 40px rgba(0,0,0,0.55)' },
-  'core:Box': { width: '50%', height: '42%', border: '3px solid #FF4600', borderRadius: 6 },
-  'core:Blur': {
-    width: '56%',
-    height: '34%',
-    background: 'rgba(255,255,255,0.4)',
-    filter: 'blur(3px)',
-    borderRadius: 4,
+  'core:Callout': { width: '62%', height: '44%', background: v.ink, borderRadius: 4 },
+  'core:Zoom': { width: '44%', height: '50%', border: `2px solid ${v.accent}`, borderRadius: 4 },
+  'core:Arrow': { width: '50%', height: 4, background: v.accent, borderRadius: 2 },
+  'core:ClickRipple': {
+    width: 22,
+    height: 22,
+    background: v.soft,
+    border: `3px solid ${v.accent}`,
+    borderRadius: '50%',
   },
+  'core:TitleCard': { width: '60%', height: 10, background: v.ink, borderRadius: 2 },
+  'core:Highlight': {
+    width: 24,
+    height: 24,
+    borderRadius: 6,
+    border: `2px solid ${v.accent}`,
+    boxShadow: `0 0 0 40px ${v.shadow}`,
+  },
+  'core:Box': {
+    width: '50%',
+    height: '42%',
+    border: `3px solid ${v.accent}`,
+    background: v.soft,
+    borderRadius: 6,
+  },
+  'core:Blur': { width: '56%', height: '34%', background: v.line, filter: 'blur(3px)', borderRadius: 4 },
   'core:Cursor': {
     width: 0,
     height: 0,
     borderLeft: '9px solid transparent',
     borderRight: '9px solid transparent',
-    borderBottom: '16px solid #FFFFFF',
+    borderBottom: `16px solid ${v.ink}`,
     transform: 'rotate(-30deg)',
   },
-  'core:Keystroke': {
-    width: 26,
-    height: 22,
-    background: '#FFFFFF',
-    borderRadius: 5,
-    borderBottom: '4px solid #D7D7D7',
+  'core:Keystroke': { ...card, width: 26, height: 22, borderRadius: 5, borderBottom: `4px solid ${v.line}` },
+  'core:Captions': { ...card, width: '70%', height: 10, borderRadius: 3, marginTop: 24 },
+  'core:TextLabel': { ...card, width: '40%', height: 14, borderRadius: 4 },
+  'core:StepPin': { width: 20, height: 20, background: v.accent, borderRadius: '50%' },
+  'core:NameCard': {
+    ...card,
+    width: '46%',
+    height: '30%',
+    borderRadius: 4,
+    marginLeft: '-30%',
+    marginTop: '16%',
   },
-  'core:Captions': {
-    width: '70%',
-    height: 10,
-    background: 'rgba(255,255,255,0.8)',
-    borderRadius: 3,
-    marginTop: 24,
-  },
-  'core:TextLabel': { width: '40%', height: 14, background: '#FF4600', borderRadius: 4 },
   'core:ChatPanel': {
     width: '34%',
     height: '44%',
@@ -217,7 +230,7 @@ export function Library({
               <span
                 style={{
                   height: 50,
-                  background: 'var(--ui-fill-dark)',
+                  background: v.ground,
                   display: 'grid',
                   placeItems: 'center',
                   overflow: 'hidden',
@@ -235,7 +248,7 @@ export function Library({
                       glyphs[id] ?? {
                         width: '50%',
                         height: '40%',
-                        border: '2px dashed #AEB6C6',
+                        border: `2px dashed ${v.muted}`,
                         borderRadius: 6,
                       }
                     }

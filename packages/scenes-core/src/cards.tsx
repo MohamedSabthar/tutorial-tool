@@ -7,6 +7,7 @@ import {
   ChoreoWordmark,
   DotNumeral,
   ease,
+  canvasMeasure,
   fitTitle,
   layout,
   MotionText,
@@ -41,6 +42,7 @@ function Tag({
   outAt: o,
   size,
   color,
+  measure,
 }: {
   text: string;
   t: number;
@@ -48,11 +50,21 @@ function Tag({
   outAt: number;
   size: number;
   color: string;
+  /** Wrap to this width (two balanced lines at most) instead of one line. */
+  measure?: number;
 }) {
+  const upper = text.toUpperCase();
+  const lines = measure
+    ? fitTitle(upper, {
+        ladder: [{ size, maxLines: 2 }],
+        measure,
+        measureText: canvasMeasure(600, 0.18),
+      }).lines
+    : [upper];
   return (
     <MotionText
       t={t}
-      lines={[text.toUpperCase()]}
+      lines={lines}
       mode="line"
       at={at}
       outAt={o}
@@ -105,7 +117,15 @@ export function PartTitle({ props }: OverlayProps<PartTitleProps>) {
       <div style={{ position: 'absolute', left: layout.margin, top: 330, width: measure }}>
         {props.series && (
           <div style={{ marginBottom: 31 }}>
-            <Tag text={props.series} t={t} at={0.2} outAt={O} size={29} color={colors.accent} />
+            <Tag
+              text={props.series}
+              t={t}
+              at={0.2}
+              outAt={O}
+              size={29}
+              color={colors.accent}
+              measure={measure}
+            />
           </div>
         )}
         <MotionText

@@ -24,62 +24,50 @@ const ease = (u: number) => 1 - Math.pow(1 - Math.min(Math.max(u, 0), 1), 3);
 function TestCard() {
   const { t, width, height } = useStageTime();
   const frame = useFrame();
+  const v = tokens.video.mist;
   const intro = ease(t / 0.8);
   const x = 160 + ((width - 320) * (Math.sin((t / DURATION) * Math.PI * 2 - Math.PI / 2) + 1)) / 2;
   const y = height * 0.62 + Math.sin(t * 3) * 60;
   return (
-    <div style={{ position: 'absolute', inset: 0, fontFamily: tokens.font.sans, color: tokens.color.white }}>
+    <div
+      style={{
+        position: 'absolute',
+        inset: 0,
+        fontFamily: tokens.font.sans,
+        color: v.ink,
+        background: v.ground,
+      }}
+    >
       <div
         style={{
           position: 'absolute',
-          inset: 0,
-          background: 'radial-gradient(125% 95% at 50% 0%, #14225A 0%, #0A1232 40%, #050A1C 100%)',
-        }}
-      />
-      <span
-        style={{
-          position: 'absolute',
-          left: 0,
-          top: 0,
-          bottom: 0,
-          width: 9,
-          background: 'linear-gradient(0deg, #FF2E00 0%, #FF4600 20%, rgba(255,70,0,0) 66%)',
-        }}
-      />
-      <div
-        style={{
-          position: 'absolute',
-          left: 120,
+          left: 134,
           top: 110,
           opacity: intro,
-          transform: `translateY(${(1 - intro) * 30}px)`,
+          transform: `translateY(${Math.round((1 - intro) * 30)}px)`,
         }}
       >
-        <div style={{ fontSize: 76, fontWeight: 700, letterSpacing: '-0.02em' }}>
-          Stage test card<span style={{ color: tokens.color.orange }}>.</span>
-        </div>
-        <div style={{ width: 120 * intro, height: 4, background: tokens.color.orange, marginTop: 18 }} />
+        <div
+          style={{
+            width: Math.round(54 * intro),
+            height: 4,
+            background: tokens.video.signal,
+            marginBottom: 26,
+          }}
+        />
+        <div style={{ fontSize: 76, fontWeight: 600, letterSpacing: '-0.02em' }}>Stage test card</div>
       </div>
-      <div
-        style={{
-          position: 'absolute',
-          left: 120,
-          top: 330,
-          fontFamily: tokens.font.mono,
-          fontSize: 120,
-          fontWeight: 500,
-        }}
-      >
+      <div style={{ position: 'absolute', left: 134, top: 330, fontFamily: tokens.font.mono, fontSize: 120 }}>
         {fmt(t)}
       </div>
       <div
         style={{
           position: 'absolute',
-          left: 124,
+          left: 138,
           top: 480,
           fontFamily: tokens.font.mono,
           fontSize: 36,
-          color: '#AEB6C6',
+          color: v.muted,
         }}
       >
         frame {frame} · {width}×{height}
@@ -92,28 +80,23 @@ function TestCard() {
           width: 80,
           height: 80,
           borderRadius: '50%',
-          background: tokens.color.orange,
-          boxShadow: '0 0 0 18px rgba(255,70,0,0.25)',
+          background: v.accent,
+          boxShadow: `0 0 0 18px ${v.soft}`,
         }}
       />
       <div
         style={{
           position: 'absolute',
-          left: 120,
-          right: 120,
-          bottom: 90,
+          left: 134,
+          right: 134,
+          bottom: 190,
           height: 10,
           borderRadius: 5,
-          background: 'rgba(255,255,255,0.15)',
+          background: v.line,
         }}
       >
         <div
-          style={{
-            width: `${(t / DURATION) * 100}%`,
-            height: '100%',
-            borderRadius: 5,
-            background: tokens.color.white,
-          }}
+          style={{ width: `${(t / DURATION) * 100}%`, height: '100%', borderRadius: 5, background: v.accent }}
         />
       </div>
     </div>

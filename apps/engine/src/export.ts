@@ -5,6 +5,7 @@ import { mkdir, readdir, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import {
   buildTimeMap,
+  EXPORT_BITRATES,
   EXPORT_RESOLUTIONS,
   renderSfxTrack,
   RpcError,
@@ -33,8 +34,12 @@ import { resolveUiUrl } from './ui';
 const PROGRESS_MS = 250;
 /** How often a preview of the newest frame is sent. */
 const FRAME_MS = 600;
-const BITRATE = 12_000_000;
 const AUDIO_BITRATE = 192_000;
+
+/** Whether frames are drawn at twice the stage size (4K always; sharp text at other sizes). */
+const supersampled = (s: ExportSettings) => s.resolution === '4k' || s.sharpText;
+/** Width of the frames the render host captures. */
+const renderedWidth = (s: ExportSettings) => (supersampled(s) ? 3840 : 1920);
 
 /**
  * Export jobs, one per project at a time: renders the saved timeline through export-mode render
@@ -63,7 +68,10 @@ export class Exporter {
     return this.jobs.get(slug)?.state ?? null;
   }
 
-  /** The click sounds as one WAV in the export's work folder, or null without any. */
+  /**
+   * The click sounds as one WAV beside the export's work folder (not in it: a fresh export
+   * clears that folder after this is written), or null without any.
+   */
   private async sfxTrack(slug: string, timeline: Timeline, duration: number): Promise<string | null> {
     const dir = this.deps.store.dir(slug);
     const eventsByTake: Record<string, Awaited<ReturnType<typeof readEvents>>> = {};
@@ -72,7 +80,7 @@ export class Exporter {
     const cues = sfxCues(timeline, eventsByTake);
     if (!cues.length) return null;
     const rate = 48_000;
-    const file = path.join(this.work(slug), 'sfx.wav');
+    const file = path.join(path.dirname(this.work(slug)), '.sfx.wav');
     await mkdir(path.dirname(file), { recursive: true });
     await writeFile(file, wavBytes(renderSfxTrack(cues, duration, rate, timeline.sfx.volume), rate));
     return file;
@@ -99,7 +107,15 @@ export class Exporter {
       }
     }
     return createHash('sha256')
-      .update(JSON.stringify({ timeline, fps: settings.fps, resolution: settings.resolution, components }))
+      .update(
+        JSON.stringify({
+          timeline,
+          fps: settings.fps,
+          resolution: settings.resolution,
+          sharp: supersampled(settings),
+          components,
+        }),
+      )
       .digest('hex')
       .slice(0, 24);
   }
@@ -120,8 +136,9 @@ export class Exporter {
       width: size.width,
       height: size.height,
       encoder: (await hardwareEncoder()) ? 'h264_videotoolbox' : 'libx264',
-      bitrate: BITRATE,
-      maxBytes: Math.round(((BITRATE + AUDIO_BITRATE) * tm.duration) / 8),
+      bitrate: EXPORT_BITRATES[settings.resolution],
+      supersampled: supersampled(settings),
+      maxBytes: Math.round(((EXPORT_BITRATES[settings.resolution] + AUDIO_BITRATE) * tm.duration) / 8),
       scenes: {
         recorded: timeline.scenes.filter((s) => s.kind === 'recording').length,
         explainers: timeline.scenes.filter((s) => s.kind === 'explainer').length,
@@ -214,10 +231,12 @@ export class Exporter {
               uiUrl: () => resolveUiUrl(`http://127.0.0.1:${engine().port}`),
               exportMode: true,
               requireGpu: true,
-              // 4K renders the stage at 2 device pixels per stage pixel; 720p scales 1080p down.
-              ...(settings.resolution === '4k' ? { scale: 2 } : {}),
+              // 4K, and sharp text at any size, render the stage at 2 device pixels per stage
+              // pixel; the encoder scales the frames down to the output size (lanczos).
+              ...(supersampled(settings) ? { scale: 2 } : {}),
             }),
-          ...(settings.resolution === '720p' ? { size } : {}),
+          ...(renderedWidth(settings) !== size.width ? { size } : {}),
+          encode: { bitrate: `${EXPORT_BITRATES[settings.resolution] / 1e6}M` },
           audio,
           normalize,
           ...(this.deps.workers ? { workers: this.deps.workers } : {}),

@@ -8,10 +8,22 @@ export const EXPORT_RESOLUTIONS = {
   '4k': { width: 3840, height: 2160 },
 } as const;
 
+/** Video bitrate per resolution (bits per second): high enough for crisp text and UI. */
+export const EXPORT_BITRATES = {
+  '720p': 10_000_000,
+  '1080p': 20_000_000,
+  '4k': 45_000_000,
+} as const;
+
 /** What to export and how. */
 export const ExportSettings = z.object({
   fps: z.union([z.literal(24), z.literal(30), z.literal(60)]).default(30),
   resolution: z.enum(['720p', '1080p', '4k']).default('1080p'),
+  /**
+   * Draw each frame at twice the size and scale it down (supersampling), for sharper text and
+   * lines. 4K is always drawn at twice the stage size.
+   */
+  sharpText: z.boolean().default(true),
   outputs: z
     .object({
       video: z.boolean().default(true),
@@ -61,6 +73,8 @@ export const ExportPlan = z.object({
   encoder: z.string(),
   /** Target video bitrate in bits per second. */
   bitrate: z.number(),
+  /** Frames drawn at twice the stage size and scaled down (sharp text, or 4K). */
+  supersampled: z.boolean().default(false),
   /** Upper estimate of the MP4 size in bytes (the encoder usually stays under the target). */
   maxBytes: z.number(),
   scenes: z.object({ recorded: z.number(), explainers: z.number() }),

@@ -29,19 +29,11 @@ import {
 } from '@studio/ui';
 import { Page } from '../shell';
 
+/** The video's colours: the identity's two grounds and the signal orange (one small dot or rule). */
 const swatches: [string, string][] = [
-  ['orange', tokens.color.orange],
-  ['orange-100', tokens.color.orange100],
-  ['navy', tokens.color.navy],
-  ['white', tokens.color.white],
-  ['gray-50', tokens.color.gray50],
-  ['gray-300', tokens.color.gray300],
-  ['gray-600', tokens.color.gray600],
-  ['ink', tokens.color.ink],
-  ['steel', tokens.color.steel],
-  ['steel-100', tokens.color.steel100],
-  ['green-100', tokens.color.green100],
-  ['red-100', tokens.color.red100],
+  ...Object.entries(tokens.video.mist).map(([k, c]): [string, string] => [`mist ${k}`, c]),
+  ...Object.entries(tokens.video.blackout).map(([k, c]): [string, string] => [`blackout ${k}`, c]),
+  ['signal orange', tokens.video.signal],
 ];
 
 export function KitPage() {
@@ -56,7 +48,7 @@ export function KitPage() {
       title="Step 0.5 · Design kit"
       intro="Every shared component from @studio/ui in its states, matching the canvas mockups (Choreo Labs light theme). Tab through the page to check focus rings and labels."
     >
-      <Panel title="Colours">
+      <Panel title="Video colours">
         <div
           style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(120px, 1fr))', gap: 10 }}
         >
@@ -249,9 +241,9 @@ export function KitPage() {
             <span
               style={{
                 fontSize: 40,
-                fontWeight: 700,
+                fontWeight: 600,
                 letterSpacing: '-0.02em',
-                color: 'var(--ui-orange-bright)',
+                color: 'var(--ui-brand)',
               }}
             >
               {Math.round(progress * 100)}%

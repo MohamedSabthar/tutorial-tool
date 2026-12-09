@@ -38,7 +38,8 @@ packages/overlay-sdk, overlays-core, scenes-core   overlay/scene authoring
 packages/tts      ElevenLabs client
 packages/exporters GPU MP4, SRT/VTT, Markdown
 packages/ui       Choreo Labs design tokens + shared React components
-workspace/        (generated, git-ignored here) the agent's knowledge base: its own git repo
+workspace-v2/     (generated, git-ignored here) the agent's knowledge base: its own git repo,
+                  copied once from workspace/ (which this branch never writes)
 ```
 
 ## Conventions
@@ -48,7 +49,7 @@ workspace/        (generated, git-ignored here) the agent's knowledge base: its 
 - **Validation:** zod at every I/O boundary (RPC, files, agent tool inputs, timeline patches).
 - **Timeline changes:** `tutorial.json` changes only via validated patches, so undo/redo and window sync work.
 - **Overlays and scenes** must be pure functions of time: no `Date.now`, unseeded `Math.random`, timers, CSS animations or transitions.
-- **UI styling** (Phase 13): the app chrome uses a neutral, TUFFUI-style theme, light and dark (Settings → Appearance). The **video** keeps the Choreo Labs look (midnight `#050A1C`, brand blue `#1F4FFF`, orange `#FF4600` for small accents and highlights, Sora), from `packages/ui/src/tokens.ts` / `@studio/overlay-sdk` `theme`, in every theme. Draw the logo with `ChoreoLogo` / `ChoreoMark` (`@studio/overlay-sdk`) or `Logo` (`@studio/ui`); never type the company name as a logo.
+- **UI styling** (Phase 13): the app chrome uses a neutral, TUFFUI-style theme, light and dark (Settings → Appearance). The **video** follows marketing's demo-video identity (`docs/video-identity/`: SKILL.md rules, `demo-video-kit.html` reference) in every app theme: one flat ground per video (Mist `#EAF6FF` by default, Blackout `#050A1C`), Sora 400/600, Cobalt `#1F4FFF` for what matters, signal orange `#FF4600` only as one small dot or rule (never text or a fill), the kit's four eases, nothing under 24 px, 134 px margins, the bottom 15% left to captions, one pointer per target. Take values from `@studio/overlay-sdk` (`useGround`, `ease`, `layout`, `MotionText`, `POINTER`) or `tokens.video` (`packages/ui`); the old `theme` export only keeps saved overlays loading. `check_overlay`, `check_scene` and `check_video` enforce the checklist. Draw the logo with `ChoreoLogo` / `ChoreoMark` (`@studio/overlay-sdk`) or `Logo` (`@studio/ui`); never type the company name as a logo.
   - App chrome: borderless layers (page → `Shell` → `ShellPanel` → `Inset`), pill buttons, one blue accent (Choreo Labs blue) for the main action and the agent, tinted `StatusPill`s. Geist, Geist Mono for data, Sora for display titles.
   - Use the kit in `packages/ui` (`kit.tsx`, `glyphs.tsx`, `components.tsx`) and its `--ui-*` tokens (`--ui-bg`, `--ui-fg`, `--ui-muted`, `--ui-surface`, `--ui-inset`, `--ui-f04…f12`, `--ui-brand`, `--ui-positive/negative/warning` and their `-15` tints). Don't put raw hex values in app code.
   - Write text on brand fills as `--ui-on-fill`.

@@ -529,6 +529,23 @@ export function ExportScreen({ slug }: { slug: string }) {
                 />
               </div>
 
+              <label className="xp-opt">
+                <input
+                  type="checkbox"
+                  checked={settings.sharpText || settings.resolution === '4k'}
+                  disabled={running || settings.resolution === '4k'}
+                  onChange={(e) => setSettings((s) => ({ ...s, sharpText: e.target.checked }))}
+                />
+                <span className="xp-opt-text">
+                  <span className="xp-opt-name">Sharper text</span>
+                  <span className="xp-muted">
+                    {settings.resolution === '4k'
+                      ? 'Always on at 4K.'
+                      : 'Draws each frame at twice the size, then scales it down. Takes longer.'}
+                  </span>
+                </span>
+              </label>
+
               <div className="xp-field">
                 <span className="xp-label" aria-hidden="true">
                   Frame rate
@@ -590,6 +607,7 @@ export function ExportScreen({ slug }: { slug: string }) {
                       <dt>Video</dt>
                       <dd>
                         H.264 ({plan.encoder}), {plan.bitrate / 1e6} Mbps, {plan.width}×{plan.height}
+                        {plan.supersampled ? ', drawn at 2×' : ''}
                       </dd>
                       <dt>Frames</dt>
                       <dd>

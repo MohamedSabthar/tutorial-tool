@@ -31,6 +31,12 @@ Making WSO2 product tutorials by hand is slow. We record the screen, write narra
   - **Preview:** the stage runs live in the Tauri webview.
   - **Export:** the same stage runs in a hidden GPU-enabled Chromium (Playwright already provides it) and is stepped through time frame by frame.
 - **Cursor, zoom and captions** are ordinary built-in overlay components, driven by the recorded `events.jsonl`. The cursor is drawn in post, never injected into VS Code.
+- **Video look: marketing's demo-video identity** (Phase 14; rules in `docs/video-identity/SKILL.md`, reference tiles in `demo-video-kit.html`). Everything in the video follows it, whatever the app theme:
+  - One flat ground per video, Mist (light, the default) or Blackout (dark), set in the timeline (`look.ground`). The recording sits on it in a card (44 px inset, radius 23, 2 px border, one shadow) and settles into it at the first step.
+  - Sora 400/600, Cobalt for what matters, signal orange only as one small dot or rule; the kit's four eases (enter, exit, move, settle) and text motions (line push, line + blur, word by word, soft rise); nothing under 24 px; 134 px margins; the bottom 15% for one-line captions; one pointer per target.
+  - Built-ins draw every kit tile: pointers, step pins, hold, cut and skip, the logo intro and outro, part title, So far, section and end cards, name card, ten explainer patterns, the brand wipe, match cut, push and rise transitions, and the chat panel with views A–F.
+  - The agent learns it from the `choreo-labs-demo-video-identity` seed skill (with tokens generated from the components) and the rewritten authoring skills; `check_overlay`, `check_scene` and `check_video` measure rendered text and report breaks of the checklist.
+  - The branch uses its own workspace (`workspace-v2`, copied once from `workspace/`), so the pre-identity branch and its projects keep working.
 
 ## Repo layout
 ```
@@ -205,14 +211,14 @@ export default function RequestFlow({ props }) {
     tl.from('.client', { x: -80, autoAlpha: 0 }, beatAt('client'))
       .to('.packet', { motionPath: '#wire', duration: 0.8 }, beatAt('listener'));
   });
-  return <SceneFrame theme="wso2-dark">…</SceneFrame>;   // brand backdrop, safe margins, footer mark
+  return <SceneFrame>…</SceneFrame>;   // the video's ground and the 7% margins
 }
 ```
 - **`useBeat()` and `beatAt()`** tie animation to the narration. Beats are anchored to voice-over lines or specific words (from ElevenLabs alignment). If the narration is edited or re-voiced, the animation re-times automatically instead of drifting.
-- **`<SceneFrame>`** applies the WSO2 brand rules (navy gradient or white backdrop, 84px safe margin, left-edge accent, footer mark, Inter type scale), so explainers look consistent with each other.
+- **`<SceneFrame>`** is the identity's flat ground (the video's Mist or Blackout) with the 7% margins; no eyebrow, footer or logo. The diagram kit (`DiagramBox`, `DiagramLine`, `route`, `cameraAt`) and the ten built-in patterns keep explainers consistent with each other.
 - Scenes can embed brand assets (architecture diagrams, logos) and **live material from the recording**: `useRecordingFrame(take, t)` brings a recorded frame in as a texture. That lets a scene, for example, shrink the VS Code screen into a box in the diagram, then expand back.
 
-**Seamless in and out (transitions).** Transitions are components too (`core:ZoomThrough`, `core:Crossfade`, `core:Push`, `core:FreezeMorph`). `FreezeMorph` freezes the last recorded frame, then animates it into the explainer's first layout (for example the screen shrinks into a node in the diagram), and plays in reverse on the way back. The cursor and camera state carry across, so cutting away and back feels continuous rather than like jumping to a slide.
+**Seamless in and out (transitions).** Transitions are components too, the identity's set chosen by job: `core:BrandWipe` into a new part, `core:MatchCut` when the explainer and the product show the same thing (it freezes the recorded frame and grows the product from 105% around the explainer), `core:Push` for routine switches, and `core:RiseUp` / `RiseLeft` / `RiseRight`. None between two recordings. (Older ids `ZoomThrough`, `Crossfade` and `FreezeMorph` open as the nearest new one.) The cursor and camera state carry across, so cutting away and back feels continuous rather than like jumping to a slide.
 
 **Workflow:**
 1. **Trigger.** Any of: the agent proposes it in the outline; the user clicks **"Insert explainer here"** on the timeline at the playhead or a step boundary; or the user annotates a frame ("explain what happens to this request").
@@ -244,6 +250,7 @@ export default function RequestFlow({ props }) {
   - Frames are streamed to ffmpeg with a **hardware encoder** (`h264_videotoolbox` / `h264_nvenc` / `hevc_*`) and the voice-over mix.
   - The timeline is split into chunks across N parallel Chromium workers, then joined with ffmpeg concat.
   - **Fast path:** for time ranges with no DOM layers active, the R3F canvas is turned directly into a `VideoFrame` and encoded in the page with the WebCodecs `VideoEncoder`, skipping screenshot readback.
+- **Quality:** 10 / 20 / 45 Mbps at 720p / 1080p / 4K. "Sharper text" (on by default) draws each frame at twice the stage size and scales it down with lanczos (supersampling); 4K is always drawn at 2×.
 - **SRT/VTT:** from ElevenLabs alignment.
 - **Markdown doc:** step titles, instructions rewritten from the narration, and key-frame stills rendered through the same stage.
 - **Script:** `script.spec.ts`, kept for re-recording.
