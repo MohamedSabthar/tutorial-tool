@@ -81,7 +81,8 @@ export const BRAND_RULES = {
   'off-palette': {
     title: 'Colour not in the palette',
     severity: 'warning',
-    guideline: "Use the ground's colours exactly (ground, card, ink, muted, line, Cobalt, soft); never invent a colour.",
+    guideline:
+      "Use the ground's colours exactly (ground, card, ink, muted, line, Cobalt, soft); never invent a colour.",
   },
   'orange-shape': {
     title: 'Orange used as a fill',
@@ -233,7 +234,19 @@ export function hashString(s: string): string {
   return (h >>> 0).toString(36);
 }
 
+/** JSON with object keys sorted, so the same value gives the same text in the app and the engine. */
+export function stableJson(v: unknown): string {
+  if (Array.isArray(v)) return `[${v.map(stableJson).join(',')}]`;
+  if (v && typeof v === 'object')
+    return `{${Object.keys(v)
+      .filter((k) => (v as Record<string, unknown>)[k] !== undefined)
+      .sort()
+      .map((k) => `${JSON.stringify(k)}:${stableJson((v as Record<string, unknown>)[k])}`)
+      .join(',')}}`;
+  return JSON.stringify(v) ?? 'null';
+}
+
 /** The timeline as the brand check sees it: notes left out (sending items changes only those). */
 export function brandTimelineHash(tl: { annotations?: unknown }): string {
-  return hashString(JSON.stringify({ ...tl, annotations: [] }));
+  return hashString(stableJson({ ...tl, annotations: [] }));
 }

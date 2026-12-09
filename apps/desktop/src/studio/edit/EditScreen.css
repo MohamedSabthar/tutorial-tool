@@ -1928,3 +1928,116 @@
 .ed-views .ui-seg-item {
   text-align: left;
 }
+
+/* Brand check */
+.ed-brand-range {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.ed-brand-range > .ed-brand-row,
+.ed-brand-range > p {
+  grid-column: 1 / -1;
+}
+.ed-brand-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.ed-brand-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.ed-brand-stale {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--ui-warning-15);
+  color: var(--ui-fg);
+}
+.ed-brand-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 8px;
+}
+.ed-brand-gh {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ed-brand-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.ed-brand-item {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 8px;
+  align-items: start;
+  padding: 8px;
+  border-radius: 12px;
+  background: var(--ui-inset);
+}
+.ed-brand-item[data-status='ignored'],
+.ed-brand-item[data-status='fixed'] {
+  opacity: 0.6;
+}
+.ed-brand-item > input {
+  margin-top: 4px;
+}
+.ed-brand-open {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  text-align: left;
+  background: none;
+  border: 0;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  min-width: 0;
+}
+.ed-brand-open:focus-visible {
+  outline: 2px solid var(--ui-brand);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+.ed-brand-thumb {
+  width: 96px;
+  aspect-ratio: 16 / 9;
+  border-radius: 6px;
+  object-fit: cover;
+  flex: none;
+  background: var(--ui-f08);
+}
+.ed-brand-nothumb {
+  display: grid;
+  place-items: center;
+  color: var(--ui-muted);
+}
+.ed-brand-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ed-brand-side,
+.ed-brand-details {
+  grid-column: 2;
+}
+.ed-brand-side {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}

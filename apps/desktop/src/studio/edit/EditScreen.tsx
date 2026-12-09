@@ -52,6 +52,7 @@ import {
   type Selection,
   type TimelineStep,
 } from './EditTimeline';
+import { BrandReport } from './BrandReport';
 import { PiecePanel } from './PiecePanel';
 import { ExplainerPanel, plainName } from './ExplainerPanel';
 import { FIX_KEYS, FixSheet, type FixKind } from './FixSheet';
@@ -242,6 +243,9 @@ function Studio({ slug, preview }: { slug: string; preview: Preview | null }) {
   const [dragRect, setDragRect] = useState<Rect | null>(null);
   // "Cut a part out": starts at the playhead, the end is set on the timeline.
   const [cut, setCut] = useState<{ from: number; to: number | null } | null>(null);
+  /** The brand check panel, and the range it checks (drawn on the timeline), or null for all. */
+  const [brandOpen, setBrandOpen] = useState(false);
+  const [brandRange, setBrandRange] = useState<{ from: number; to: number | null } | null>(null);
   const [pieceBusy, setPieceBusy] = useState(false);
   const [full, setFull] = useFullscreen();
   const composer = useRef<HTMLTextAreaElement>(null);
@@ -1932,6 +1936,18 @@ function Studio({ slug, preview }: { slug: string; preview: Preview | null }) {
               <Button
                 size="sm"
                 variant="quiet"
+                aria-pressed={brandOpen}
+                title="Check every frame against the Choreo Labs video identity"
+                onClick={() => {
+                  setBrandOpen(!brandOpen);
+                  if (brandOpen) setBrandRange(null);
+                }}
+              >
+                <Glyph name="check" size={13} /> Brand check
+              </Button>
+              <Button
+                size="sm"
+                variant="quiet"
                 aria-pressed={timeline.holdZoom}
                 title="On each freeze of a second or more, ease in 4% from the middle, then back out"
                 onClick={() =>
@@ -2057,9 +2073,10 @@ function Studio({ slug, preview }: { slug: string; preview: Preview | null }) {
               onTransition={setTransition}
               onInsertExplainer={insertExplainer}
               onAskExplainer={askExplainer}
-              range={cut}
+              range={cut ?? (brandOpen ? brandRange : null)}
               onRangeEnd={(t) => {
-                setCut((c) => (c ? { ...c, to: r2(t) } : c));
+                if (cut) setCut((c) => (c ? { ...c, to: r2(t) } : c));
+                else setBrandRange((r) => (r ? { ...r, to: r2(t) } : r));
                 controls.seek(t);
               }}
               onTrimPiece={(sceneId, index, edge) =>
@@ -2138,7 +2155,24 @@ function Studio({ slug, preview }: { slug: string; preview: Preview | null }) {
             />
           </section>
 
-          {selectedPiece ? (
+          {brandOpen ? (
+            <BrandReport
+              slug={slug}
+              timeline={timeline}
+              duration={duration}
+              now={now}
+              range={brandRange}
+              onRange={setBrandRange}
+              onSeek={(t) => {
+                controls.pause();
+                controls.seek(t);
+              }}
+              onClose={() => {
+                setBrandOpen(false);
+                setBrandRange(null);
+              }}
+            />
+          ) : selectedPiece ? (
             <PiecePanel
               key={selection?.id}
               segment={selectedPiece.segment}
