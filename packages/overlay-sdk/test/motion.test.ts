@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   CHOREO_MARK,
+  LOGO_TICK,
+  logoTicks,
   markPlates,
   dotAt,
   numeralDots,
@@ -285,24 +287,31 @@ describe('dot numeral', () => {
   });
 });
 
-describe('logo spin', () => {
+describe('logo tick', () => {
   const sorted = (ps: { cx: number; cy: number }[]) =>
-    [...ps].sort((a, b) => a.cy - b.cy || a.cx - b.cx).map((p) => [Math.round(p.cx * 10) / 10, p.cy]);
-  it('rests on the logo, and whole turns land on it again', () => {
-    const logo = sorted(CHOREO_MARK.map(([cx, cy]) => ({ cx, cy })));
+    [...ps]
+      .sort((a, b) => a.cy - b.cy || a.cx - b.cx)
+      .map((p) => [Math.round(p.cx * 100) / 100, Math.round(p.cy * 100) / 100]);
+  const logo = sorted(CHOREO_MARK.map(([cx, cy]) => ({ cx, cy })));
+  it('rests on the logo, and every whole tick lands on it again', () => {
     expect(sorted(markPlates(0))).toEqual(logo);
-    expect(sorted(markPlates(-3 * Math.PI))).not.toEqual(logo);
-    expect(sorted(markPlates(-4 * Math.PI))).toEqual(logo);
-    // At rest every plate faces the viewer at full size.
-    for (const p of markPlates(0)) expect(p.opacity).toBe(1);
+    expect(sorted(markPlates(1))).toEqual(logo);
+    expect(sorted(markPlates(3))).toEqual(logo);
+    expect(markPlates(0).every((p) => p.opacity === 1)).toBe(true);
+    expect(sorted(markPlates(0.5))).not.toEqual(logo);
   });
 
-  it('plates turning to the back go thin and faint, and draw first', () => {
-    const half = markPlates(Math.PI / 2);
-    expect(half[0]!.depth).toBeLessThan(0);
-    expect(half[0]!.opacity).toBeLessThan(1);
-    const back = half[0]!;
-    const plate = CHOREO_MARK.find(([, cy]) => cy === back.cy)!;
-    expect(back.ry).toBeLessThan(plate[3]);
+  it('turns clockwise: the left side goes up, the right side down, through the gap on the right', () => {
+    const mid = markPlates(0.4);
+    // The middle-left plate (27.5, 87.5) has moved up; one plate is fading into or out of the gap.
+    expect(mid.some((p) => p.cx < 40 && p.cy < 87 && p.cy > 55)).toBe(true);
+    expect(mid.some((p) => p.cx > 135 && p.opacity < 1)).toBe(true);
+  });
+
+  it('ticks three times, one every 0.46 s, and holds the logo between', () => {
+    expect(logoTicks(0, 0.3, 3)).toBe(0);
+    expect(logoTicks(0.3 + LOGO_TICK.duration, 0.3, 3)).toBeCloseTo(1, 6);
+    expect(logoTicks(0.7, 0.3, 3)).toBeCloseTo(1, 6);
+    expect(logoTicks(5, 0.3, 3)).toBeCloseTo(3, 6);
   });
 });

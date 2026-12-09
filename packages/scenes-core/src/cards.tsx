@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import {
   CHOREO_MARK_VIEWBOX,
-  LOGO_SPIN,
+  logoTicks,
   markPlates,
   ChoreoLogo,
   ChoreoWordmark,
@@ -549,10 +549,10 @@ export function SoFar({ props }: OverlayProps<SoFarProps>) {
 // ---------------------------------------------------------------------------
 
 /**
- * The logo sequence, drawn: the mark arrives as a ball of plates spinning about its vertical axis
- * (plates swinging round the back go thin and grey), slows and settles on the logo, then the
- * wordmark wipes in beside it. Marketing's rendered sequence isn't in the repo; this keeps its
- * motion, length and ending so it can be swapped in later.
+ * The logo sequence, drawn: the mark fades in and ticks round three times as marketing's logo
+ * animation does (each plate slides one place clockwise round its ring, through the gap on the
+ * right), then the wordmark wipes in beside it. Marketing's rendered sequence isn't in the repo;
+ * this keeps its motion, length and ending so it can be swapped in later.
  */
 function LogoSequence({ t, duration, outro }: { t: number; duration: number; outro: boolean }) {
   const { colors } = useGround();
@@ -562,10 +562,8 @@ function LogoSequence({ t, duration, outro }: { t: number; duration: number; out
   const start = outro ? 0.5 : 0;
   const fadeIn = outro ? segment(t, 0, 0.5, ease.move) : 1;
   const fadeOut = 1 - segment(t, duration - 0.8, 0.8, ease.move);
-  const spin = segment(t, start, LOGO_SPIN.duration, ease.enter);
-  const turn = -LOGO_SPIN.turns * 2 * Math.PI * (1 - spin);
   const appear = segment(t, start, 0.35);
-  const grow = 0.86 + 0.14 * segment(t, start, 0.9, ease.enter);
+  const steps = logoTicks(t, start + 0.3, 3);
   const word = segment(t, start + 1.6, 0.6);
   // Before the wordmark lands, the mark sits centred; it slides left to make room.
   // The whole lockup: mark, gap and wordmark (the deck's proportions).
@@ -584,11 +582,10 @@ function LogoSequence({ t, duration, outro }: { t: number; duration: number; out
           top: H / 2 - markH / 2,
           overflow: 'visible',
           opacity: appear,
-          transform: `scale(${grow})`,
         }}
         aria-hidden="true"
       >
-        {markPlates(turn).map((p, i) => (
+        {markPlates(steps).map((p, i) => (
           <ellipse key={i} cx={p.cx} cy={p.cy} rx={p.rx} ry={p.ry} fill={colors.ink} opacity={p.opacity} />
         ))}
       </svg>
@@ -614,7 +611,7 @@ export const introMeta: OverlayMeta = {
   name: 'Intro',
   kind: 'scene',
   description:
-    'The Choreo Labs logo sequence, once at the very start of each video: the mark spins in as a ball of plates and settles, the wordmark lands, and the logo fades out. Never add text to it.',
+    'The Choreo Labs logo sequence, once at the very start of each video: the mark ticks round, the wordmark lands, and the logo fades out. Never add text to it.',
   props: LogoProps,
   defaultDuration: 4.2,
 };
