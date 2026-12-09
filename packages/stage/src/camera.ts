@@ -1,3 +1,4 @@
+import { moveEase } from './ease';
 import type { Rect } from '@studio/core';
 
 /**
@@ -147,11 +148,8 @@ export interface CameraMove {
 export const CHAIN_GAP = 1.5;
 
 const clamp01 = (u: number) => Math.min(Math.max(u, 0), 1);
-/** Cubic ease-in-out: softer starts and stops than a quintic smoothstep. */
-const ease = (u: number) => {
-  const x = clamp01(u);
-  return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
-};
+/** The guideline's move ease: every camera move uses it. */
+const ease = (u: number) => moveEase(clamp01(u));
 const lerp = (a: number, b: number, u: number) => a + (b - a) * u;
 
 /**

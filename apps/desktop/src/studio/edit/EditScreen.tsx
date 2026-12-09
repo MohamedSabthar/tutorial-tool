@@ -11,7 +11,7 @@ import {
   type TimelinePatch,
   type VoiceLine,
 } from '@studio/core';
-import { resolveProps } from '@studio/overlays-core';
+import { pointerClashes, resolveProps } from '@studio/overlays-core';
 import { sourceToStage, Timed, usePlayerController, usePlayerValue } from '@studio/stage';
 import {
   Button,
@@ -70,37 +70,41 @@ import {
 import { previewAgent, previewFromHash, type Preview } from './previews';
 import './EditScreen.css';
 
-type Pick = 'arrow' | 'box' | 'highlight' | 'callout' | 'blur' | 'zoom' | 'note' | 'direct';
+type Pick = 'arrow' | 'box' | 'highlight' | 'callout' | 'pin' | 'blur' | 'zoom' | 'note' | 'direct';
 const PICK_HINT: Record<Pick, string> = {
   arrow: 'Click what to point at',
-  box: 'Click what to outline',
-  highlight: 'Click what to spotlight',
+  box: 'Click the control to outline',
+  highlight: 'Click the area to focus on',
   callout: 'Click what the callout explains',
+  pin: 'Click the part to number',
   blur: 'Click what to hide',
   zoom: 'Drag over the area to zoom into',
   note: 'Click where the agent should look',
   direct: 'Click where the agent should look. It goes straight away',
 };
-type Placed = 'arrow' | 'box' | 'highlight' | 'callout' | 'blur';
+type Placed = 'arrow' | 'box' | 'highlight' | 'callout' | 'pin' | 'blur';
 const COMPONENT: Record<Placed, string> = {
   arrow: 'core:Arrow',
   box: 'core:Box',
   highlight: 'core:Highlight',
   callout: 'core:Callout',
+  pin: 'core:StepPin',
   blur: 'core:Blur',
 };
 const SIZE: Record<Placed, { w: number; h: number; dx: number }> = {
-  arrow: { w: 40, h: 40, dx: 10 },
+  arrow: { w: 24, h: 24, dx: 12 },
   box: { w: 240, h: 80, dx: 120 },
   highlight: { w: 240, h: 80, dx: 120 },
   callout: { w: 160, h: 60, dx: 80 },
+  pin: { w: 160, h: 60, dx: 80 },
   blur: { w: 260, h: 60, dx: 130 },
 };
 const WHAT: Record<Placed, string> = {
   arrow: 'an arrow',
-  box: 'a box',
-  highlight: 'a highlight',
+  box: 'a highlight box',
+  highlight: 'a focus',
   callout: 'a callout',
+  pin: 'a step pin',
   blur: 'a hidden area',
 };
 /** A component's default props, or {} when its schema can't make them. */
@@ -158,6 +162,12 @@ function Studio({ slug, preview }: { slug: string; preview: Preview | null }) {
   );
   const resolved = useMemo(() => (timeline ? resolveTimeline(timeline, events) : null), [timeline, events]);
   const duration = resolved?.tm.duration ?? 1;
+  /** Pointers that break "one pointer per target", each with the overlay it clashes with. */
+  const clashes = useMemo(() => {
+    if (!resolved || !timeline) return new Map<string, string>();
+    const author = new Map(timeline.overlays.map((o) => [o.id, o.author]));
+    return pointerClashes(resolved.instances.map((o) => ({ ...o, author: author.get(o.id) })));
+  }, [resolved, timeline]);
   const controls = usePlayerController(duration);
   const playing = usePlayerValue(controls, (s) => s.playing);
   const rate = usePlayerValue(controls, (s) => s.rate);
@@ -278,6 +288,13 @@ function Studio({ slug, preview }: { slug: string; preview: Preview | null }) {
     const s = stepAt(stepsLive, at);
     return s ? steps.indexOf(s) + 1 : null;
   };
+  /** Step pins already in the step at `at` (a new one takes the next number). */
+  const pinsInStep = (at: number) => {
+    const s = stepAt(stepsLive, at);
+    return (timeline?.overlays ?? []).filter(
+      (o) => o.component === 'core:StepPin' && (!s || (o.start < s.end && o.end > s.start)),
+    ).length;
+  };
   function addOverlay(component: string, extra: Partial<OverlayInstance>, len: number, label: string) {
     if (!timeline) return;
     const id = uid(component.split(':')[1]!.toLowerCase());
@@ -357,7 +374,7 @@ function Studio({ slug, preview }: { slug: string; preview: Preview | null }) {
     const size = SIZE[kind];
     const screen = { x: px - size.dx, y: py - size.h / 2, w: size.w, h: size.h };
     const rect = screenToStage(screen, take, resolved.instances, t);
-    const cx = rect.x + (kind === 'arrow' ? 10 : rect.w / 2);
+    const cx = rect.x + rect.w / 2;
     const cy = rect.y + rect.h / 2;
     // Clicked inside a recorded step's target: follow it (it moves with the screen).
     const hit =
@@ -374,8 +391,13 @@ function Studio({ slug, preview }: { slug: string; preview: Preview | null }) {
           ? { anchor: { stepId: hit.stepId, target: 'primary' } }
           : { rect: { x: r2(rect.x), y: r2(rect.y), w: r2(rect.w), h: r2(rect.h) } }),
         ...(kind === 'callout'
-          ? { props: { ...resolveProps('core:Callout', {}), title: 'Callout', text: '' } }
-          : {}),
+          ? { props: { ...resolveProps('core:Callout', {}), title: 'Callout', text: '', step: n ?? 0 } }
+          : kind === 'pin'
+            ? {
+                // Numbered in order within the step.
+                props: { n: pinsInStep(t) + 1 },
+              }
+            : {}),
       },
       4,
       `Add ${WHAT[kind]}${n ? ` in step ${n}` : ''}`,
@@ -2108,6 +2130,7 @@ function Studio({ slug, preview }: { slug: string; preview: Preview | null }) {
                 if (o && (now() < o.start || now() > o.end)) controls.seek(Math.min(o.start + 0.4, o.end));
               }}
               names={names}
+              clashes={clashes}
               onAdd={add}
               own={ownOverlays}
               onPromote={promote}

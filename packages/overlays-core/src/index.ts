@@ -10,6 +10,8 @@ import {
   calloutMeta,
   Highlight,
   highlightMeta,
+  StepPin,
+  stepPinMeta,
   Zoom,
   zoomMeta,
 } from './anchored';
@@ -17,6 +19,8 @@ import { ClickRipple, clickRippleMeta, Cursor, cursorMeta } from './pointer';
 import {
   Captions,
   captionsMeta,
+  Cut,
+  cutMeta,
   FastForward,
   fastForwardMeta,
   Skip,
@@ -35,7 +39,8 @@ export const PACKAGE = {
 } as const;
 
 export { pointerAt } from './pointer';
-export { zoomMove } from './anchored';
+export { pointerClashes, POINTERS, sameTarget } from './rules';
+export { roundedRectPath, withAlpha, zoomMove } from './anchored';
 
 const mod = (meta: OverlayModule['meta'], component: OverlayModule['default']): OverlayModule => ({
   meta,
@@ -61,6 +66,8 @@ export const coreOverlays: Record<string, OverlayModule> = {
   'core:Captions': mod(captionsMeta, Captions as OverlayModule['default']),
   'core:FastForward': mod(fastForwardMeta, FastForward as OverlayModule['default']),
   'core:Skip': mod(skipMeta, Skip as OverlayModule['default']),
+  'core:StepPin': mod(stepPinMeta, StepPin as OverlayModule['default']),
+  'core:Cut': mod(cutMeta, Cut as OverlayModule['default']),
 };
 
 /** Instance props with the component's defaults applied (throws on invalid props). */

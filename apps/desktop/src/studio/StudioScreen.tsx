@@ -86,6 +86,7 @@ const ANCHORED = new Set([
   'core:Arrow',
   'core:Callout',
   'core:Blur',
+  'core:StepPin',
 ]);
 type View = 'Final' | 'With annotations' | 'Raw take';
 

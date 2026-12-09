@@ -26,7 +26,7 @@ const FF_MIN = 1.2;
 /** Cuts shorter than this (seconds of take) get no "skipped" badge. */
 const SKIP_MIN = 1;
 /** How long the "skipped" badge shows after a cut. */
-const SKIP_SHOW = 1.6;
+const SKIP_SHOW = 1.7;
 
 type Action = Extract<RecorderEvent, { kind: 'click' | 'type' }>;
 
@@ -220,14 +220,29 @@ export function autoOverlays(
     });
   });
 
-  // A "skipped" badge just after every cut, so a jump reads as an edit, not a glitch.
+  // A dip at every cut, and a "skipped" label after cuts that remove noticeable time.
   for (const sc of tl.scenes) {
     if (sc.kind !== 'recording') continue;
     for (const gap of cutGaps(sc.segments)) {
       // The jump shows where the next recorded piece starts (after any freeze in between).
       const next = sc.segments.findIndex((g, i) => i > gap.after && g.kind !== 'hold');
       const span = tm.segments.find((g) => g.sceneId === sc.id && g.index === next);
-      if (!span || gap.to - gap.from < SKIP_MIN) continue;
+      if (!span) continue;
+      // Every cut gets the plain dip (4 frames each side), so even a small trim reads as an edit.
+      const dip = 4 / 30;
+      const dipFrom = Math.max(0, span.start - dip);
+      const dipTo = Math.min(tm.duration, span.start + dip);
+      if (dipTo - dipFrom > 0.05)
+        result.push({
+          id: `auto-cut-${sc.id}-${gap.after}`,
+          component: 'core:Cut',
+          start: r3(dipFrom),
+          end: r3(dipTo),
+          layer: 76,
+          props: {},
+          author: 'auto',
+        });
+      if (gap.to - gap.from < SKIP_MIN) continue;
       const end = Math.min(span.start + SKIP_SHOW, tm.duration);
       if (end - span.start < 0.3) continue;
       result.push({

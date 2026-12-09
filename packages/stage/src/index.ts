@@ -6,6 +6,7 @@ export const PACKAGE = {
 export * from './clock';
 export * from './player';
 export * from './Stage';
+export * from './ease';
 export * from './camera';
 export * from './layers';
 export * from './tunnel';

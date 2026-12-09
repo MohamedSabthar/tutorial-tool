@@ -5,7 +5,16 @@ import { describe, expect, it, vi } from 'vitest';
 import type { RecorderEvent } from '@studio/core';
 import { OverlayRenderer, RecordingContext } from '@studio/overlay-sdk';
 import { fitSource, Stage } from '@studio/stage';
-import { coreOverlays, pointerAt, resolveProps, zoomMove } from '../src/index';
+import {
+  coreOverlays,
+  pointerAt,
+  pointerClashes,
+  resolveProps,
+  roundedRectPath,
+  sameTarget,
+  withAlpha,
+  zoomMove,
+} from '../src/index';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -29,6 +38,52 @@ const events: RecorderEvent[] = [
   },
 ];
 
+describe('one pointer per target', () => {
+  const box = { x: 100, y: 100, w: 200, h: 60 };
+  const at = (id: string, component: string, start: number, end: number, anchor = box, author = 'agent') => ({
+    id,
+    component,
+    start,
+    end,
+    author,
+    anchor,
+  });
+
+  it('treats boxes that overlap by half the smaller one as the same target', () => {
+    expect(sameTarget(box, { x: 120, y: 110, w: 60, h: 30 })).toBe(true);
+    expect(sameTarget(box, { x: 280, y: 100, w: 200, h: 60 })).toBe(false);
+    expect(sameTarget(box, { x: 400, y: 400, w: 10, h: 10 })).toBe(false);
+  });
+
+  it('flags two pointers on one target at once, and a pointer inside a zoom on it', () => {
+    const c = pointerClashes([
+      at('arrow', 'core:Arrow', 1, 3),
+      at('box', 'core:Box', 2, 4),
+      at('later', 'core:Callout', 5, 6),
+      at('elsewhere', 'core:Box', 1, 3, { x: 900, y: 600, w: 100, h: 40 }),
+    ]);
+    expect(c.get('arrow')).toBe('box');
+    expect(c.get('box')).toBe('arrow');
+    expect(c.has('later')).toBe(false);
+    expect(c.has('elsewhere')).toBe(false);
+    expect(
+      pointerClashes([at('z', 'core:Zoom', 1, 4, box, 'user'), at('b', 'core:Box', 2, 3)]).get('b'),
+    ).toBe('z');
+  });
+
+  it('lets automatic zooms (which follow every click) and the click ring through', () => {
+    expect(pointerClashes([at('z', 'core:Zoom', 1, 4, box, 'auto'), at('b', 'core:Box', 2, 3)]).size).toBe(0);
+    expect(pointerClashes([at('r', 'core:ClickRipple', 0, 9), at('b', 'core:Box', 2, 3)]).size).toBe(0);
+  });
+
+  it('tints and outlines with exact values', () => {
+    expect(withAlpha('#1F4FFF', 0.08)).toBe('rgba(31, 79, 255, 0.08)');
+    expect(roundedRectPath(0, 0, 100, 40, 19)).toBe(
+      'M19 0H81A19 19 0 0 1 100 19V21A19 19 0 0 1 81 40H19A19 19 0 0 1 0 21V19A19 19 0 0 1 19 0Z',
+    );
+  });
+});
+
 describe('core overlay helpers', () => {
   it('interpolates the pointer along recorded paths', () => {
     expect(pointerAt(events, 0.5)).toEqual({ x: 100, y: 100 });
@@ -37,10 +92,10 @@ describe('core overlay helpers', () => {
   });
 
   it('fills defaults and validates props', () => {
-    expect(resolveProps('core:Zoom', {})).toEqual({ zoom: 1.8, ease: 0.9 });
+    expect(resolveProps('core:Zoom', {})).toEqual({ zoom: 1.9, ease: 1 });
     expect(() => resolveProps('core:Zoom', { zoom: 9 })).toThrow();
     expect(zoomMove({ start: 1, end: 3, props: {} }, { x: 100, y: 100, w: 50, h: 20 }).to).toEqual({
-      zoom: 1.8,
+      zoom: 1.9,
       focusX: 125,
       focusY: 110,
     });

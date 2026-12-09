@@ -1,6 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import {
+  arrowAt,
+  arrowTip,
+  badgeAt,
   bezier,
+  boxAt,
+  calloutAt,
+  dipAt,
+  focusAt,
+  pinAt,
+  POINTER,
+  ringAt,
+  skipAt,
   ease,
   fitTitle,
   frames,
@@ -172,5 +183,74 @@ describe('recording motion', () => {
     expect(holdZoomAt(7.6)).toBe(1);
     // A short hold gets no zoom.
     expect(holdZoomAt(9.2)).toBe(1);
+  });
+});
+
+describe('pointing out', () => {
+  it('click ring grows and fades over 10 frames, then is gone', () => {
+    expect(ringAt(-0.01)).toBeNull();
+    expect(ringAt(0)).toEqual({ scale: POINTER.ring.from, opacity: POINTER.ring.opacity });
+    const mid = ringAt(POINTER.ring.length / 2)!;
+    expect(mid.scale).toBeGreaterThan(0.8);
+    expect(mid.opacity).toBeLessThan(0.1);
+    expect(ringAt(POINTER.ring.length)).toBeNull();
+  });
+
+  it('highlight box draws in 6 frames, fills to 8%, and is gone at the end', () => {
+    expect(boxAt(0, 3).draw).toBe(0);
+    expect(boxAt(6 / 30, 3).draw).toBe(1);
+    expect(boxAt(1, 3)).toEqual({ draw: 1, fill: 0.08 });
+    expect(boxAt(3, 3)).toEqual({ draw: 0, fill: 0 });
+  });
+
+  it('focus steps the rest back in 12 frames and draws its box by 0.7 s', () => {
+    expect(focusAt(12 / 30, 4).dim).toBe(1);
+    expect(focusAt(0.1, 4).draw).toBe(0);
+    expect(focusAt(0.7, 4).draw).toBe(1);
+    expect(focusAt(4, 4)).toEqual({ dim: 0, draw: 0 });
+  });
+
+  it('arrow lands with an overshoot, nudges, and glides back out the way it came', () => {
+    expect(arrowAt(0, 3).back).toBeCloseTo(POINTER.arrow.slide);
+    // The back ease passes the target (negative distance) before it settles on it.
+    const passes = [0.3, 0.35, 0.4, 0.45].some((t) => arrowAt(t, 3).back < 0);
+    expect(passes).toBe(true);
+    expect(arrowAt(0.5, 3).back).toBe(0);
+    expect(Math.abs(arrowAt(0.9, 3).back)).toBeGreaterThan(1);
+    expect(arrowAt(2.4, 3).back).toBe(0);
+    expect(arrowAt(3, 3)).toEqual({ back: POINTER.arrow.slide, opacity: 0 });
+  });
+
+  it('arrow tip sits just outside the target along its line', () => {
+    const a = { x: 100, y: 100, w: 200, h: 50 };
+    expect(arrowTip(a, 'left')).toEqual({ x: 100 - POINTER.arrow.gap, y: 125, angle: 0 });
+    expect(arrowTip(a, 'bottom')).toMatchObject({ x: 200, y: 150 + POINTER.arrow.gap });
+    const d = arrowTip(a, 'top-left');
+    expect(d.y).toBeLessThan(100);
+    expect(d.x).toBeGreaterThan(100);
+  });
+
+  it('callout slides out in 0.5 s, with its text 0.3 s later', () => {
+    expect(calloutAt(0.5, 4)).toMatchObject({ k: 1, opacity: 1 });
+    expect(calloutAt(0.3, 4).text).toBe(0);
+    expect(calloutAt(0.7, 4).text).toBe(1);
+    expect(calloutAt(4, 4).opacity).toBe(0);
+  });
+
+  it('step pin pops with the settle overshoot and rests on its point', () => {
+    const peak = Math.max(...[0.15, 0.2, 0.25, 0.3].map((t) => pinAt(t, 4).scale));
+    expect(peak).toBeGreaterThan(1);
+    expect(pinAt(POINTER.pin.pop, 4)).toEqual({ scale: 1, rise: 0, opacity: 1 });
+  });
+
+  it('badges ease in and out; the dip peaks at the cut', () => {
+    expect(badgeAt(0, 3)).toBe(0);
+    expect(badgeAt(1, 3)).toBe(1);
+    expect(badgeAt(3, 3)).toBe(0);
+    expect(skipAt(0.3, 1.7)).toEqual({ opacity: 1, rise: 0 });
+    expect(skipAt(0, 1.7).rise).toBe(POINTER.skip.rise);
+    expect(dipAt(0.1, 0.2)).toBeCloseTo(POINTER.dip.peak);
+    expect(dipAt(0, 0.2)).toBe(0);
+    expect(dipAt(0.3, 0.2)).toBe(0);
   });
 });

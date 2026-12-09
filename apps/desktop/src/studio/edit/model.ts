@@ -27,6 +27,7 @@ const PLUMBING = new Set([
   'core:Zoom',
   'core:FastForward',
   'core:Skip',
+  'core:Cut',
 ]);
 /** Zooms you add yourself count as on screen; the automatic ones follow the clicks (Camera). */
 export const isOnScreen = (o: Pick<OverlayInstance, 'component' | 'author'>) =>
@@ -36,11 +37,12 @@ export const isOnScreen = (o: Pick<OverlayInstance, 'component' | 'author'>) =>
 const NAMES: Record<string, string> = {
   'core:Arrow': 'Arrow',
   'core:TextLabel': 'Label',
-  'core:Box': 'Box',
-  'core:Blur': 'Hidden area',
+  'core:Box': 'Highlight box',
+  'core:Blur': 'Hide',
   'core:Callout': 'Callout',
   'core:TitleCard': 'Title',
-  'core:Highlight': 'Highlight',
+  'core:Highlight': 'Focus',
+  'core:StepPin': 'Step pin',
   'core:Keystroke': 'Keys',
   'core:Zoom': 'Zoom',
 };
@@ -53,6 +55,7 @@ export function overlayIcon(o: Pick<OverlayInstance, 'component'>): GlyphName {
       return 'arrow';
     case 'core:Box':
     case 'core:Highlight':
+    case 'core:StepPin':
       return 'box';
     case 'core:Blur':
       return 'hide';
@@ -75,6 +78,7 @@ export function overlayFamily(
     case 'core:Arrow':
     case 'core:Box':
     case 'core:Callout':
+    case 'core:StepPin':
       return 'point';
     case 'core:Highlight':
       return 'spot';
@@ -100,6 +104,7 @@ export function overlayShort(o: OverlayInstance, metaName?: string): string {
 export function overlayText(o: OverlayInstance): string {
   const p = o.props as Record<string, unknown>;
   if (Array.isArray(p.keys)) return p.keys.join(' + ');
+  if (typeof p.n === 'number') return String(p.n);
   const v = p.title ?? p.text ?? p.label;
   return typeof v === 'string' ? v : '';
 }
@@ -112,8 +117,8 @@ export function textFields(component: string): { key: string; label: string; key
       return [{ key: 'text', label: 'Text' }];
     case 'core:Callout':
       return [
-        { key: 'title', label: 'Title' },
-        { key: 'text', label: 'Text' },
+        { key: 'title', label: 'Words in bold' },
+        { key: 'text', label: 'More words' },
       ];
     case 'core:TitleCard':
       return [
@@ -134,14 +139,6 @@ export const parseKeys = (v: string) =>
     .filter(Boolean)
     .slice(0, 6);
 
-/** The fixed video colours (the video keeps the Choreo Labs look). */
-export const VIDEO_COLORS: { value: string; name: string }[] = [
-  { value: tokens.color.orange, name: 'Orange' },
-  { value: tokens.color.blue, name: 'Blue' },
-  { value: tokens.color.midnight, name: 'Midnight' },
-  { value: tokens.color.steel, name: 'Slate' },
-  { value: tokens.color.white, name: 'White' },
-];
 /** TextLabel has tones rather than colours. */
 export const LABEL_TONES: { value: 'dark' | 'light' | 'orange'; name: string; swatch: string }[] = [
   { value: 'orange', name: 'Orange', swatch: tokens.color.orange },

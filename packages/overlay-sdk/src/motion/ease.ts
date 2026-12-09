@@ -5,25 +5,9 @@
  * ends) and then stops.
  */
 
-export type Ease = (k: number) => number;
+import { bezier, type Ease } from '@studio/stage';
 
-/** A CSS-style cubic Bézier ease, solved by bisection (the kit's `bz`). */
-export function bezier(x1: number, y1: number, x2: number, y2: number): Ease {
-  return (t) => {
-    if (t <= 0) return 0;
-    if (t >= 1) return 1;
-    let lo = 0;
-    let hi = 1;
-    let u = t;
-    for (let i = 0; i < 24; i++) {
-      u = (lo + hi) / 2;
-      const x = 3 * (1 - u) * (1 - u) * u * x1 + 3 * (1 - u) * u * u * x2 + u * u * u;
-      if (x < t) lo = u;
-      else hi = u;
-    }
-    return 3 * (1 - u) * (1 - u) * u * y1 + 3 * (1 - u) * u * u * y2 + u * u * u;
-  };
-}
+export { bezier, type Ease };
 
 /** The control points of each ease, for CSS (`cubic-bezier(...)`) and GSAP (`CustomEase`). */
 export const EASE_POINTS = {

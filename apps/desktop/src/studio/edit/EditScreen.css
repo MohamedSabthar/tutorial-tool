@@ -864,6 +864,10 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.ed-ovrow-t small.ed-clash {
+  margin-top: 4px;
+  overflow: visible;
+}
 .ed-oved {
   margin: 6px 0 4px;
   padding: 12px;

@@ -2,7 +2,10 @@ import { z } from 'zod';
 import type { RecorderEvent } from '@studio/core';
 import {
   DomLayer,
+  POINTER,
+  ringAt,
   theme,
+  useGround,
   useOverlayTime,
   useRecording,
   type OverlayMeta,
@@ -103,48 +106,53 @@ export function Cursor({ props }: OverlayProps<CursorProps>) {
 }
 
 // ---------------------------------------------------------------------------
-// ClickRipple
+// Click ring (id core:ClickRipple)
 // ---------------------------------------------------------------------------
 
 const RippleProps = z.object({
-  color: z.string().default(theme.color.orange),
-  /** Seconds each ripple lasts. */
-  length: z.number().min(0.2).max(2).default(0.6),
+  /** Kept so older tutorials still load; the ring always uses the ground's accent. */
+  color: z.string().optional(),
+  /** Seconds each ring lasts (the kit's 10 frames). */
+  length: z.number().min(0.2).max(2).default(POINTER.ring.length),
 });
 type RippleProps = z.infer<typeof RippleProps>;
 
 export const clickRippleMeta: OverlayMeta = {
-  name: 'ClickRipple',
-  description: 'An expanding ring at every recorded click.',
+  name: 'Click ring',
+  description:
+    'Click ring: a small accent ring at the pointer tip on every recorded click (10 frames), automatically. It marks where the action happened; it is never used on its own to point at something.',
   props: RippleProps,
 };
 
 export function ClickRipple({ props }: OverlayProps<RippleProps>) {
   const rec = useRecording();
   const { global: t } = useOverlayTime();
+  const { colors } = useGround();
   if (!rec) return null;
   const st = rec.sourceTime(t);
-  const length = props.length ?? 0.6;
-  const active = rec.events.filter((e): e is Click => e.kind === 'click' && st >= e.t && st <= e.t + length);
+  const length = props.length ?? POINTER.ring.length;
+  const size = POINTER.ring.size;
   return (
     <DomLayer follow>
-      {active.map((c, i) => {
-        const u = (st - c.t) / length;
+      {rec.events.map((e, i) => {
+        if (e.kind !== 'click') return null;
+        const c = e as Click;
+        const r = ringAt(st - c.t, length);
+        if (!r) return null;
         const p = sourceToStage({ x: c.x, y: c.y, w: 0, h: 0 }, rec.fit);
-        const r = 10 + 34 * (1 - Math.pow(1 - u, 3));
         return (
           <span
             key={i}
             style={{
               position: 'absolute',
-              left: p.x - r,
-              top: p.y - r,
-              width: r * 2,
-              height: r * 2,
+              left: p.x - size / 2,
+              top: p.y - size / 2,
+              width: size,
+              height: size,
               borderRadius: '50%',
-              border: `4px solid ${props.color ?? theme.color.orange}`,
-              opacity: 1 - u,
-              boxSizing: 'border-box',
+              background: colors.accent,
+              opacity: r.opacity,
+              transform: `scale(${r.scale})`,
             }}
           />
         );

@@ -12,21 +12,21 @@ import {
   overlaysIn,
   parseKeys,
   textFields,
-  VIDEO_COLORS,
   type Pace,
 } from './model';
 
 /** What "+ Add" can put on screen; `own` is one of your own overlays (its component in `component`). */
-export type AddKind = 'arrow' | 'box' | 'highlight' | 'callout' | 'zoom' | 'label' | 'keys' | 'title' | 'blur' | 'own';
+export type AddKind = 'arrow' | 'box' | 'highlight' | 'callout' | 'pin' | 'zoom' | 'label' | 'keys' | 'title' | 'blur' | 'own';
 
 const ADD_GROUPS: { label: string; items: { k: AddKind; icon: GlyphName; name: string; hint: string }[] }[] = [
   {
     label: 'Point something out',
     items: [
-      { k: 'arrow', icon: 'arrow', name: 'Arrow', hint: 'Click what to point at' },
-      { k: 'box', icon: 'box', name: 'Box', hint: 'Click what to outline' },
-      { k: 'highlight', icon: 'search', name: 'Highlight', hint: 'Dims the rest of the screen' },
-      { k: 'callout', icon: 'label', name: 'Callout', hint: 'A note next to what you click' },
+      { k: 'box', icon: 'box', name: 'Highlight box', hint: 'Click the control the voice names' },
+      { k: 'arrow', icon: 'arrow', name: 'Arrow', hint: 'Click a target far from where the eye is' },
+      { k: 'highlight', icon: 'search', name: 'Focus', hint: 'Click an area; the rest steps back' },
+      { k: 'callout', icon: 'label', name: 'Callout', hint: 'A short note on what you click' },
+      { k: 'pin', icon: 'box', name: 'Step pin', hint: 'Click a part to number it' },
     ],
   },
   {
@@ -43,7 +43,7 @@ const ADD_GROUPS: { label: string; items: { k: AddKind; icon: GlyphName; name: s
   },
   {
     label: 'Hide',
-    items: [{ k: 'blur', icon: 'hide', name: 'Blur', hint: 'Click a key, email or name to hide' }],
+    items: [{ k: 'blur', icon: 'hide', name: 'Hide', hint: 'Click a key, email or name to blur' }],
   },
 ];
 
@@ -63,6 +63,8 @@ export interface StepPanelProps {
   selected: string | null;
   onSelect: (id: string | null) => void;
   names: Record<string, string | undefined>;
+  /** Pointers that share a target with another one at the same time (id → the other's id). */
+  clashes: Map<string, string>;
   onAdd: (kind: AddKind, component?: string) => void;
   /** Your own overlays (workspace, series and project), by component. */
   own: { id: string; name: string; scope: string }[];
@@ -91,6 +93,12 @@ export function StepPanel(p: StepPanelProps) {
   const lines = p.timeline.voice.filter((v) => v.owner === p.step.id).sort((a, b) => a.start - b.start);
   const overlays = overlaysIn(p.timeline, p.span).sort((a, b) => a.start - b.start);
   const sel = overlays.find((o) => o.id === p.selected) ?? null;
+  /** One pointer per target: the name of the overlay this one clashes with, if any. */
+  const clashWith = (id: string) => {
+    const other = p.clashes.get(id);
+    const o = other ? p.timeline.overlays.find((x) => x.id === other) : undefined;
+    return o ? overlayName(o, p.names[o.component]).toLowerCase() : null;
+  };
   const changed = lines.some((l) => p.drafts[l.id] !== undefined && p.drafts[l.id] !== l.text);
   const busy = lines.some((l) => p.voicing.has(l.id)) || p.voicing.has(`step:${p.step.id}`);
   const voiced = lines.length > 0 && lines.every((l) => !!l.audio);
@@ -205,6 +213,13 @@ export function StepPanel(p: StepPanelProps) {
                     <span className="ed-grow ed-ovrow-t">
                       <b>{overlayName(o, p.names[o.component])}</b>
                       {overlayText(o) && <small>{overlayText(o)}</small>}
+                      {clashWith(o.id) && (
+                        <small className="ed-clash">
+                          <StatusPill size="sm" tone="warning">
+                            Same spot as {clashWith(o.id)}
+                          </StatusPill>
+                        </small>
+                      )}
                     </span>
                     <span className="ed-tab ed-muted">{mmss(o.start)}</span>
                   </button>
@@ -424,15 +439,7 @@ function OverlayEditor({
   const colours =
     o.component === 'core:TextLabel'
       ? LABEL_TONES.map((t) => ({ value: t.value, name: t.name, swatch: t.swatch, on: (props.tone ?? 'dark') === t.value, key: 'tone' }))
-      : o.component === 'core:Arrow' || o.component === 'core:Box'
-        ? VIDEO_COLORS.map((c) => ({
-            value: c.value,
-            name: c.name,
-            swatch: c.value,
-            on: String(props.color ?? VIDEO_COLORS[0]!.value).toLowerCase() === c.value.toLowerCase(),
-            key: 'color',
-          }))
-        : [];
+      : [];
   const zoom = typeof props.zoom === 'number' ? props.zoom : 1.8;
   return (
     <div className="k-inset ed-oved">

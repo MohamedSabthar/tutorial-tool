@@ -145,7 +145,11 @@ describe('autoOverlays', () => {
     ]);
     const skips = autoOverlays(cut, events).filter((o) => o.component === 'core:Skip');
     expect(skips).toHaveLength(1); // the 0.4 s cut near the end gets none
-    expect(skips[0]).toMatchObject({ start: 7, end: 8.6, props: { seconds: 10 } });
+    expect(skips[0]).toMatchObject({ start: 7, end: 8.7, props: { seconds: 10 } });
+    // Every cut, small or not, gets the plain dip centred on the jump.
+    const dips = autoOverlays(cut, events).filter((o) => o.component === 'core:Cut');
+    expect(dips).toHaveLength(2);
+    expect(dips[0]).toMatchObject({ start: 6.867, end: 7.133 });
   });
 
   it('replaces only automatic overlays and keeps ones the user edited', () => {
