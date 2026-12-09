@@ -10,10 +10,14 @@ import {
 } from '@studio/core';
 import {
   CaptionsContext,
+  DEFAULT_GROUND,
+  GroundContext,
+  groundColors,
   OverlayRenderer,
   RecordingContext,
   SceneContext,
   TakeContext,
+  type Ground,
   type OverlayModule,
 } from '@studio/overlay-sdk';
 import { coreOverlays, zoomMove } from '@studio/overlays-core';
@@ -22,15 +26,17 @@ import {
   cameraAt,
   CameraProvider,
   fitSource,
+  fullFrameCamera,
   restCamera,
   Scene3D,
-  FRAME,
+  FrameBorder,
   FrameShadow,
   ExplainerLayer,
   Stage,
   STAGE_SIZE,
   VideoPlane,
   type CameraMove,
+  type CameraState,
 } from '@studio/stage';
 
 export const STAGE = STAGE_SIZE;
@@ -73,6 +79,9 @@ export function StageHost({
   captions = [],
   layers,
   mode = 'preview',
+  ground = DEFAULT_GROUND,
+  settle = 1,
+  holdZoom = 1,
   children,
 }: {
   take: Take;
@@ -114,6 +123,12 @@ export function StageHost({
   };
   /** Export mounts the stage unscaled at 1920×1080. */
   mode?: 'preview' | 'export';
+  /** The video's ground (the timeline's `ground`). */
+  ground?: Ground;
+  /** How far the recording has settled into its card: 0 full screen, 1 in the card. */
+  settle?: number;
+  /** Extra camera zoom about the middle while a frame is held (1 = none). */
+  holdZoom?: number;
   children?: ReactNode;
 }) {
   const fit = useMemo(() => fitSource(take, STAGE), [take]);
@@ -123,7 +138,10 @@ export function StageHost({
   const recording = showsRecording ? recordingInfo : null;
   const takeInfo = useMemo(() => ({ take, src }), [take, src]);
   const moves = useMemo(() => cameraMoves(instances), [instances]);
-  const camera = cameraAt(t, showOverlays ? moves : [], restCamera(STAGE), fit.rect, STAGE);
+  const colors = groundColors(ground);
+  const moved = cameraAt(t, showOverlays ? moves : [], settledCamera(settle), fit.card, STAGE);
+  // Hold this frame: the camera eases in from the middle (the screen centre stays put).
+  const camera = holdZoom === 1 ? moved : { ...moved, zoom: moved.zoom * holdZoom };
   const st = Math.min(Math.max(sourceTime(t), 0), take.duration - 0.01);
   // How fast the take runs here (0 in a freeze); a jump at a cut reads as normal speed.
   const ahead = (sourceTime(t + 0.05) - sourceTime(t)) / 0.05;
@@ -194,61 +212,85 @@ export function StageHost({
   }
 
   return (
-    <Stage t={t} {...STAGE} background={FRAME.backdrop} mode={mode}>
-      <TakeContext.Provider value={takeInfo}>
-        <RecordingContext.Provider value={recording}>
-          <CaptionsContext.Provider value={captions}>
-            <CameraProvider camera={camera} source={take}>
-              {ordered.map((layer) =>
-                layer.kind === 'recording' ? (
-                  // The recording, its shadow and the overlays placed on it move as one layer.
-                  <div key="recording" style={{ position: 'absolute', inset: 0, ...layer.style }}>
-                    <FrameShadow />
-                    <Scene3D>
-                      <VideoPlane src={src} sourceTime={st} playing={videoPlaying ?? playing} rate={rate} />
-                    </Scene3D>
-                    {(showOverlays ? onRecording : []).map(renderInstance)}
-                  </div>
-                ) : (
-                  <ExplainerLayer key={layer.e.id} weight={1} style={layer.style}>
-                    {registry[layer.e.component] && (
-                      <OverlayRenderer
-                        key={moduleKey(registry[layer.e.component]!)}
-                        id={layer.e.id}
-                        start={layer.e.start}
-                        end={layer.e.end}
-                        onError={onOverlayError}
-                      >
-                        <SceneContext.Provider
-                          value={resolveBeats(
-                            layer.e.scene,
-                            layer.e.voice,
-                            registry[layer.e.component]!.meta?.beats ?? [],
-                          )}
+    <Stage t={t} {...STAGE} background={colors.ground} mode={mode}>
+      <GroundContext.Provider value={ground}>
+        <TakeContext.Provider value={takeInfo}>
+          <RecordingContext.Provider value={recording}>
+            <CaptionsContext.Provider value={captions}>
+              <CameraProvider camera={camera} source={take}>
+                {ordered.map((layer) =>
+                  layer.kind === 'recording' ? (
+                    // The recording, its shadow and the overlays placed on it move as one layer.
+                    <div key="recording" style={{ position: 'absolute', inset: 0, ...layer.style }}>
+                      <FrameShadow color={colors.shadow} />
+                      <Scene3D>
+                        <VideoPlane src={src} sourceTime={st} playing={videoPlaying ?? playing} rate={rate} />
+                      </Scene3D>
+                      <FrameBorder color={colors.line} />
+                      {(showOverlays ? onRecording : []).map(renderInstance)}
+                    </div>
+                  ) : (
+                    <ExplainerLayer
+                      key={layer.e.id}
+                      weight={1}
+                      background={colors.ground}
+                      style={layer.style}
+                    >
+                      {registry[layer.e.component] && (
+                        <OverlayRenderer
+                          key={moduleKey(registry[layer.e.component]!)}
+                          id={layer.e.id}
+                          start={layer.e.start}
+                          end={layer.e.end}
+                          onError={onOverlayError}
                         >
-                          {(() => {
-                            const mod = registry[layer.e.component]!;
-                            return (
-                              <mod.default
-                                props={withDefaults(mod, layer.e.props)}
-                                duration={layer.e.end - layer.e.start}
-                              />
-                            );
-                          })()}
-                        </SceneContext.Provider>
-                      </OverlayRenderer>
-                    )}
-                  </ExplainerLayer>
-                ),
-              )}
-              {(showOverlays ? onScreen : []).map(renderInstance)}
-              {children}
-            </CameraProvider>
-          </CaptionsContext.Provider>
-        </RecordingContext.Provider>
-      </TakeContext.Provider>
+                          <SceneContext.Provider
+                            value={resolveBeats(
+                              layer.e.scene,
+                              layer.e.voice,
+                              registry[layer.e.component]!.meta?.beats ?? [],
+                            )}
+                          >
+                            {(() => {
+                              const mod = registry[layer.e.component]!;
+                              return (
+                                <mod.default
+                                  props={withDefaults(mod, layer.e.props)}
+                                  duration={layer.e.end - layer.e.start}
+                                />
+                              );
+                            })()}
+                          </SceneContext.Provider>
+                        </OverlayRenderer>
+                      )}
+                    </ExplainerLayer>
+                  ),
+                )}
+                {(showOverlays ? onScreen : []).map(renderInstance)}
+                {children}
+              </CameraProvider>
+            </CaptionsContext.Provider>
+          </RecordingContext.Provider>
+        </TakeContext.Provider>
+      </GroundContext.Provider>
     </Stage>
   );
+}
+
+/**
+ * The camera at rest while the recording settles into its card: from the card filling the frame
+ * (0) to the card in place (1). `settle` is already eased; zoom goes in log space.
+ */
+function settledCamera(settle: number): CameraState {
+  const rest = restCamera(STAGE);
+  if (settle >= 1) return rest;
+  const full = fullFrameCamera(STAGE);
+  const k = Math.max(0, settle);
+  return {
+    zoom: Math.exp(Math.log(full.zoom) * (1 - k)),
+    focusX: full.focusX + (rest.focusX - full.focusX) * k,
+    focusY: full.focusY + (rest.focusY - full.focusY) * k,
+  };
 }
 
 /** Camera moves from the Zoom instances (they render nothing themselves). */
@@ -262,7 +304,7 @@ export function cameraMoves(instances: HostInstance[]): CameraMove[] {
 /** Converts a rect seen on screen at time t (stage px, after the camera) back to stage px. */
 export function screenToStage(r: Rect, take: Take, instances: HostInstance[], t: number): Rect {
   const fit = fitSource(take, STAGE);
-  const cam = cameraAt(t, cameraMoves(instances), restCamera(STAGE), fit.rect, STAGE);
+  const cam = cameraAt(t, cameraMoves(instances), restCamera(STAGE), fit.card, STAGE);
   return {
     x: (r.x - STAGE.width / 2) / cam.zoom + cam.focusX,
     y: (r.y - STAGE.height / 2) / cam.zoom + cam.focusY,

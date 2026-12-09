@@ -8,6 +8,7 @@ import {
   layout,
   lineStyle,
   lineTimes,
+  recordingMotion,
   segment,
   textSettledAt,
   wordStyle,
@@ -123,5 +124,53 @@ describe('video tokens', () => {
     expect(tokens.video.mist).toEqual(grounds.mist);
     expect(tokens.video.blackout).toEqual(grounds.blackout);
     expect(tokens.video.signal).toBe(videoTheme.signal);
+  });
+});
+
+describe('recording motion', () => {
+  const rec = (start: number, end: number) => ({ sceneId: 'r', kind: 'recording' as const, start, end });
+  const seg = (kind: 'play' | 'hold', start: number, end: number) => ({
+    sceneId: 'r',
+    index: 0,
+    segment: (kind === 'hold'
+      ? { kind: 'hold', at: 0, duration: end - start }
+      : { kind: 'play', from: 0, to: end - start, speed: 1 }) as never,
+    start,
+    end,
+  });
+
+  it('starts full screen and settles into the card once, 18 frames after the recording appears', () => {
+    const { settleAt } = recordingMotion({
+      scenes: [{ ...rec(4, 20), kind: 'explainer' }, rec(10, 40)],
+      segments: [],
+    });
+    expect(settleAt(0)).toBe(0);
+    expect(settleAt(10.6)).toBe(0);
+    expect(settleAt(10.9)).toBeGreaterThan(0);
+    expect(settleAt(10.9)).toBeLessThan(1);
+    expect(settleAt(11.2)).toBe(1);
+    expect(settleAt(30)).toBe(1);
+    // No recording: always in the card.
+    expect(recordingMotion({ scenes: [], segments: [] }).settleAt(0)).toBe(1);
+  });
+
+  it('eases in 4% over a hold of a second or more, then eases back out and stops', () => {
+    const { holdZoomAt } = recordingMotion({
+      scenes: [rec(0, 20)],
+      segments: [
+        seg('play', 0, 5),
+        seg('hold', 5, 7),
+        seg('play', 7, 9),
+        seg('hold', 9, 9.5),
+        seg('play', 9.5, 20),
+      ],
+    });
+    expect(holdZoomAt(4.9)).toBe(1);
+    expect(holdZoomAt(6)).toBeCloseTo(1.02);
+    expect(holdZoomAt(6.999)).toBeCloseTo(1.04, 3);
+    expect(holdZoomAt(7.3)).toBeLessThan(1.04);
+    expect(holdZoomAt(7.6)).toBe(1);
+    // A short hold gets no zoom.
+    expect(holdZoomAt(9.2)).toBe(1);
   });
 });

@@ -25,6 +25,7 @@ import {
   Sheet,
   StatusPill,
   useToast,
+  Segmented,
 } from '@studio/ui';
 import { openLive, useEngine } from '../../engine';
 import { usePipeline } from '../../pipeline';
@@ -1569,6 +1570,9 @@ function Studio({ slug, preview }: { slug: string; preview: Preview | null }) {
                         onOverlayError={reportError}
                         captions={timeline.captions}
                         layers={resolved.layersAt(t)}
+                        ground={resolved.ground}
+                        settle={resolved.settleAt(t)}
+                        holdZoom={resolved.holdZoomAt(t)}
                       >
                         {!pick && selectedInstance?.anchor && selectedOnScreen && (
                           <Manipulator
@@ -1830,6 +1834,25 @@ function Studio({ slug, preview }: { slug: string; preview: Preview | null }) {
                 </StatusPill>
               )}
               <span className="ed-grow" />
+              <span title="The plain ground the whole video sits on: Mist (light) or Blackout (dark)">
+                <Segmented<'mist' | 'blackout'>
+                  label="Video ground"
+                  options={[
+                    { value: 'mist', label: 'Light' },
+                    { value: 'blackout', label: 'Dark' },
+                  ]}
+                  value={timeline.ground}
+                  onChange={(g) =>
+                    g !== timeline.ground &&
+                    void attempt(() =>
+                      be.patch(
+                        [{ op: 'add', path: '/ground', value: g }],
+                        g === 'mist' ? 'Light video ground' : 'Dark video ground',
+                      ),
+                    )
+                  }
+                />
+              </span>
               <Button
                 size="sm"
                 variant="quiet"

@@ -52,7 +52,8 @@ export function Stage({
   width = 1920,
   height = 1080,
   mode = 'preview',
-  background = '#02050F',
+  // Mist, the default ground (overlay-sdk `grounds`); the Studio passes the timeline's ground.
+  background = '#EAF6FF',
   children,
 }: StageProps) {
   const host = useRef<HTMLDivElement>(null);

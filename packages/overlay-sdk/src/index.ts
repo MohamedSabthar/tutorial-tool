@@ -33,6 +33,7 @@ export {
   type VideoTheme,
 } from './identity';
 export * from './motion';
+export { GroundContext, useGround } from './ground';
 export { ChoreoLogo, ChoreoMark, CHOREO_MARK, CHOREO_MARK_VIEWBOX } from './brand';
 
 // Re-exported so overlay authors get three.js JSX element types (<mesh>, <ringGeometry>, …).

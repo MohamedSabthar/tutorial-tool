@@ -1,3 +1,5 @@
+import type { VideoGround } from '@studio/core';
+
 /**
  * The Choreo Labs demo-video identity (marketing's motion guideline,
  * `docs/video-identity/SKILL.md`, values from `demo-video-kit.html`). Every video is drawn on
@@ -12,7 +14,7 @@
  *   `soft` for accent-tinted fills (chips, the active row).
  */
 
-export type Ground = 'mist' | 'blackout';
+export type Ground = VideoGround;
 
 export interface GroundColors {
   /** The flat background of the whole video. */

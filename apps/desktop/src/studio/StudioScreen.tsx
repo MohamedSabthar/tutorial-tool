@@ -831,6 +831,9 @@ export function StudioScreen({ slug }: { slug: string }) {
                             onOverlayError={reportError}
                             captions={tl.timeline?.captions ?? []}
                             layers={resolved.layersAt(t)}
+                            ground={resolved.ground}
+                            settle={view === 'Raw take' ? 1 : resolved.settleAt(t)}
+                            holdZoom={view === 'Raw take' ? 1 : resolved.holdZoomAt(t)}
                           >
                             {showHandles && selectedInstance?.anchor && (
                               <Manipulator

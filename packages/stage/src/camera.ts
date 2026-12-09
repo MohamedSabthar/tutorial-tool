@@ -3,44 +3,75 @@ import type { Rect } from '@studio/core';
 /**
  * Coordinates:
  * - source px: pixels of the recorded frame (events, bboxes)
- * - stage px: the 1920×1080 composition; the source frame is fitted inside with a margin, as
- *   a window on the backdrop (`FRAME`)
+ * - stage px: the 1920×1080 composition; the source frame fills the recording card
+ *   (`RECORDING_CARD`), a fixed window on the video's ground
  * - the camera zooms around a focus point in stage px: at zoom z, stage point `focus`
  *   appears at the stage centre and everything is scaled by z.
  */
 export interface Fit {
   /** Source → stage scale. */
   scale: number;
-  /** Where the fitted source frame sits on the stage. */
+  /** Where the whole source frame sits on the stage (it may reach past the card). */
   rect: Rect;
+  /** The recording card: the part of the stage the recording shows through. */
+  card: Rect;
 }
 
 /** The composition size every overlay and export uses (stage px). */
 export const STAGE_SIZE = { width: 1920, height: 1080 } as const;
 
 /**
- * How the recording sits on the stage at rest: inset by `inset` stage px on its tighter side,
- * with rounded corners and a soft shadow over the backdrop. Recordings rarely match 16:9 (a
- * MacBook screen is about 3:2), so the free space reads as a deliberate frame, not black bars.
+ * The recording card of the demo-video identity (1920 × 1080): same card, same place, in every
+ * recording step. 23 px corners, a 2 px border in the ground's line colour, and one soft shadow
+ * straight down (0 x, 27 px y, 77 px blur, no spread). The recording fills it edge to edge.
  */
-export const FRAME = {
-  inset: 44,
-  radius: 18,
-  /** The light background of the Choreo Labs slides, flat. */
-  backdrop: '#F4F6FA',
-  shadow:
-    '0 0 0 1px rgba(11, 22, 51, 0.08), 0 30px 80px rgba(11, 22, 51, 0.16), 0 6px 18px rgba(11, 22, 51, 0.08)',
+export const RECORDING_CARD = {
+  x: 115,
+  y: 96,
+  width: 1690,
+  height: 883,
+  radius: 23,
+  border: 2,
+  shadow: { y: 27, blur: 77 },
 } as const;
 
+/** The card as a rect, scaled for a stage that isn't 1920 × 1080. */
+export function cardRect(stage: { width: number; height: number } = STAGE_SIZE): Rect {
+  const k = stage.width / STAGE_SIZE.width;
+  return {
+    x: RECORDING_CARD.x * k,
+    y: RECORDING_CARD.y * (stage.height / STAGE_SIZE.height),
+    w: RECORDING_CARD.width * k,
+    h: RECORDING_CARD.height * (stage.height / STAGE_SIZE.height),
+  };
+}
+
+/**
+ * Fits the recording into the card: it covers the card edge to edge, centred, and the card
+ * clips what reaches past it. (A 16:9 recording loses about 3.5% at the top and bottom.)
+ */
 export function fitSource(
   src: { width: number; height: number },
   stage: { width: number; height: number },
-  inset: number = FRAME.inset,
 ): Fit {
-  const scale = Math.min((stage.width - 2 * inset) / src.width, (stage.height - 2 * inset) / src.height);
+  const card = cardRect(stage);
+  const scale = Math.max(card.w / src.width, card.h / src.height);
   const w = src.width * scale;
   const h = src.height * scale;
-  return { scale, rect: { x: (stage.width - w) / 2, y: (stage.height - h) / 2, w, h } };
+  return { scale, rect: { x: card.x + (card.w - w) / 2, y: card.y + (card.h - h) / 2, w, h }, card };
+}
+
+/**
+ * The camera that shows the card filling the frame, as the recording appears before it settles
+ * into the card ("full screen"): the card's height fills the stage, centred on the card.
+ */
+export function fullFrameCamera(stage: { width: number; height: number }): CameraState {
+  const card = cardRect(stage);
+  return {
+    zoom: Math.max(stage.width / card.w, stage.height / card.h),
+    focusX: card.x + card.w / 2,
+    focusY: card.y + card.h / 2,
+  };
 }
 
 export function sourceToStage(r: Rect, fit: Fit): Rect {
@@ -83,8 +114,8 @@ export function projectRect(r: Rect, cam: CameraState, stage: { width: number; h
 }
 
 /**
- * Keeps the visible window inside `bounds` (the fitted video), so zooming never reveals the
- * letterbox around the recording.
+ * Keeps the visible window inside `bounds` (the recording card), so a zoom never shows the
+ * ground around the card.
  */
 export function clampCamera(
   cam: CameraState,
@@ -114,8 +145,6 @@ export interface CameraMove {
 
 /** Moves closer than this glide from one target to the next instead of zooming out between. */
 export const CHAIN_GAP = 1.5;
-/** How much the camera keeps pushing in while it holds on a target (fraction of the zoom). */
-const HOLD_DRIFT = 0.03;
 
 const clamp01 = (u: number) => Math.min(Math.max(u, 0), 1);
 /** Cubic ease-in-out: softer starts and stops than a quintic smoothstep. */
@@ -198,11 +227,8 @@ export function cameraAt(
       to: clampCamera(m.to, bounds, stage),
       e: Math.min(m.ease ?? 0.9, (m.end - m.start) / 2),
     }));
-  const held = (s: (typeof shots)[number], at: number): CameraState => {
-    const span = Math.max(s.end - s.start, 1e-3);
-    const z = s.to.zoom * (1 + HOLD_DRIFT * clamp01((at - s.start) / span));
-    return clampCamera({ ...s.to, zoom: z }, bounds, stage);
-  };
+  // Nothing drifts: the camera holds still on its target until it moves on.
+  const held = (s: (typeof shots)[number], _at: number): CameraState => s.to;
   for (let i = 0; i < shots.length; i++) {
     const s = shots[i]!;
     const prev = shots[i - 1];

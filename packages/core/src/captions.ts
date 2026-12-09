@@ -1,17 +1,25 @@
 import type { Caption, VoiceLine } from './schemas';
 
-/** Broadcast-style caption limits. */
-export const CAPTION_RULES = { maxLineChars: 42, maxLines: 2, minSeconds: 1, maxSeconds: 6 } as const;
+/**
+ * Caption limits of the demo-video identity: one line at a time, about 42 characters at most. A
+ * longer sentence becomes two captions in a row, never two lines.
+ */
+export const CAPTION_RULES = { maxLineChars: 42, maxLines: 1, minSeconds: 1, maxSeconds: 6 } as const;
 
 const r3 = (n: number) => Math.round(n * 1000) / 1000;
 
 /**
- * Wraps text into at most two lines of at most 42 characters, as balanced as the words allow.
- * Returns null when it doesn't fit.
+ * Fits text into `lines` lines (one by default) of at most `max` characters; two lines are as
+ * balanced as the words allow. Returns null when it doesn't fit.
  */
-export function wrapCaption(text: string, max: number = CAPTION_RULES.maxLineChars): string | null {
+export function wrapCaption(
+  text: string,
+  max: number = CAPTION_RULES.maxLineChars,
+  lines: number = CAPTION_RULES.maxLines,
+): string | null {
   const t = text.trim().replace(/\s+/g, ' ');
   if (t.length <= max) return t;
+  if (lines < 2) return null;
   const words = t.split(' ');
   let best: string | null = null;
   let bestDiff = Infinity;
@@ -50,8 +58,8 @@ function wordsOf(line: VoiceLine, start: number): TimedWord[] {
 }
 
 /**
- * Caption cues from the voice-over, in output time: words are packed into cues of at most two
- * 42-character lines and 6 s, preferring to end a cue at the end of a sentence; cues shorter
+ * Caption cues from the voice-over, in output time: words are packed into cues of one
+ * 42-character line and at most 6 s, preferring to end a cue at the end of a sentence; cues shorter
  * than 1 s are stretched into the following gap.
  */
 export function cuesFromVoice(spans: { line: VoiceLine; start: number }[]): Caption[] {
@@ -90,6 +98,42 @@ export function cuesFromVoice(spans: { line: VoiceLine; start: number }[]): Capt
 /** The cue shown at output time t. */
 export function captionAt(captions: Caption[], t: number): Caption | undefined {
   return captions.find((c) => t >= c.start && t < c.end);
+}
+
+/**
+ * The one line of a cue to show at output time t. Cues made before captions became one line
+ * may hold two lines: each gets a share of the cue's time in proportion to its length, so the
+ * lines play one after another.
+ */
+export function captionLineAt(cue: Caption, t: number): string {
+  const lines = cue.text
+    .split('\n')
+    .map((l) => l.trim())
+    .filter(Boolean);
+  if (lines.length <= 1) return lines[0] ?? '';
+  const total = lines.reduce((n, l) => n + l.length, 0) || 1;
+  let at = cue.start;
+  for (const line of lines) {
+    at += ((cue.end - cue.start) * line.length) / total;
+    if (t < at) return line;
+  }
+  return lines[lines.length - 1]!;
+}
+
+/**
+ * The words of a caption line, each marked when the voice stresses it. Scripts write UI and
+ * product names in Title Case ("click Add Tool"), so a capitalised word that doesn't start a
+ * sentence counts as stressed; captions set those in Sora 600.
+ */
+export function captionEmphasis(line: string): { word: string; strong: boolean }[] {
+  const words = line.split(/\s+/).filter(Boolean);
+  return words.map((word, i) => {
+    const prev = words[i - 1];
+    const sentenceStart = !prev || /[.!?:]["”')]*$/.test(prev);
+    const bare = word.replace(/^[^\p{L}\p{N}]+/u, '');
+    const strong = !sentenceStart && /^\p{Lu}/u.test(bare) && bare !== 'I' && !/^I['’]/.test(bare);
+    return { word, strong };
+  });
 }
 
 /**

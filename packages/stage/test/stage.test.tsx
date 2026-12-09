@@ -119,9 +119,10 @@ import {
   blendCamera,
   cameraAt,
   clampCamera,
-  FRAME,
   fitSource,
+  fullFrameCamera,
   project,
+  RECORDING_CARD,
   restCamera,
   sourceToStage,
 } from '../src/camera';
@@ -130,13 +131,39 @@ describe('camera math', () => {
   const stage = { width: 1920, height: 1080 };
   const fit = fitSource({ width: 2268, height: 1472 }, stage);
 
-  it('fits a taller-than-16:9 recording by height inside the frame inset, centred', () => {
-    expect(fit.rect.h).toBeCloseTo(1080 - 2 * FRAME.inset);
-    expect(fit.rect.y).toBeCloseTo(FRAME.inset);
-    expect(fit.rect.w).toBeCloseTo(2268 * ((1080 - 2 * FRAME.inset) / 1472));
-    expect(fitSource({ width: 1920, height: 1080 }, stage, 0).rect).toEqual({ x: 0, y: 0, w: 1920, h: 1080 });
-    expect(fit.rect.x).toBeCloseTo((1920 - fit.rect.w) / 2);
+  it('puts the recording card at 1690 × 883 from (115, 96), the same for every recording', () => {
+    const card = { x: 115, y: 96, w: 1690, h: 883 };
+    expect(fit.card).toEqual(card);
+    expect(fitSource({ width: 1920, height: 1080 }, stage).card).toEqual(card);
+    expect(RECORDING_CARD.radius).toBe(23);
+  });
+
+  it('covers the card edge to edge, centred, whatever the recording shape', () => {
+    // 3:2-ish: taller than the card, so the width fills it and the top and bottom are clipped.
+    expect(fit.rect.w).toBeCloseTo(1690);
+    expect(fit.rect.x).toBeCloseTo(115);
+    expect(fit.rect.y + fit.rect.h / 2).toBeCloseTo(96 + 883 / 2);
+    expect(fit.rect.h).toBeGreaterThan(883);
+    // 16:9: also wider than tall relative to the card, so it fills the width too.
+    const wide = fitSource({ width: 1920, height: 1080 }, stage);
+    expect(wide.rect.w).toBeCloseTo(1690);
+    expect(wide.rect.h).toBeCloseTo(1690 * (1080 / 1920));
+    // Ultra-wide: the height fills it.
+    const ultra = fitSource({ width: 3440, height: 1440 }, stage);
+    expect(ultra.rect.h).toBeCloseTo(883);
+    expect(ultra.rect.x + ultra.rect.w / 2).toBeCloseTo(960);
     expect(sourceToStage({ x: 0, y: 0, w: 2268, h: 1472 }, fit)).toEqual(fit.rect);
+  });
+
+  it('starts full screen: the card fills the frame before it settles', () => {
+    const full = fullFrameCamera(stage);
+    expect(full.zoom).toBeCloseTo(1080 / 883);
+    const top = project({ x: 115, y: 96 }, full, stage);
+    const bottom = project({ x: 115 + 1690, y: 96 + 883 }, full, stage);
+    expect(top.y).toBeCloseTo(0);
+    expect(bottom.y).toBeCloseTo(1080);
+    expect(top.x).toBeLessThan(0);
+    expect(bottom.x).toBeGreaterThan(1920);
   });
 
   it('projects the focus point to the stage centre at any zoom', () => {
@@ -145,21 +172,20 @@ describe('camera math', () => {
     expect(project({ x: 710, y: 400 }, cam, stage).x).toBeCloseTo(985);
   });
 
-  it('never shows outside the video when zoomed', () => {
-    const c = clampCamera({ zoom: 2, focusX: fit.rect.x, focusY: 0 }, fit.rect, stage);
-    expect(c.focusX).toBeCloseTo(fit.rect.x + 480);
-    expect(c.focusY).toBeCloseTo(fit.rect.y + 270);
+  it('never shows the ground around the card when zoomed', () => {
+    const c = clampCamera({ zoom: 2, focusX: fit.card.x, focusY: 0 }, fit.card, stage);
+    expect(c.focusX).toBeCloseTo(fit.card.x + 480);
+    expect(c.focusY).toBeCloseTo(fit.card.y + 270);
   });
 
-  it('eases into a move, holds with a slow push-in, and eases back', () => {
+  it('eases into a move, holds still (no drift), and eases back', () => {
     const rest = restCamera(stage);
     const moves = [{ start: 2, end: 6, to: { zoom: 2, focusX: 900, focusY: 500 }, ease: 1 }];
     expect(cameraAt(1, moves, rest, fit.rect, stage).zoom).toBe(1);
     // Log-space zoom: halfway is the geometric mean.
     expect(cameraAt(2.5, moves, rest, fit.rect, stage).zoom).toBeCloseTo(Math.SQRT2, 2);
-    const hold = cameraAt(4, moves, rest, fit.rect, stage).zoom;
-    expect(hold).toBeGreaterThan(2);
-    expect(hold).toBeLessThan(2.05);
+    expect(cameraAt(3.2, moves, rest, fit.rect, stage).zoom).toBe(2);
+    expect(cameraAt(4.8, moves, rest, fit.rect, stage).zoom).toBe(2);
     expect(cameraAt(6.5, moves, rest, fit.rect, stage).zoom).toBe(1);
   });
 

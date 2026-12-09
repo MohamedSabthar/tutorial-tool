@@ -44,17 +44,8 @@ export const NUMERAL_TITLE = { size: 107, maxLines: 2 } as const;
 /** Titles' line height, as in the kit. */
 export const TITLE_LINE_HEIGHT = 1.06;
 
-/** The recording card: same card, same place, in every recording step. */
-export const RECORDING_CARD = {
-  x: 115,
-  y: 96,
-  width: 1690,
-  height: 883,
-  radius: 23,
-  border: 2,
-  /** One soft shadow straight down: 0 x, 27 px y, 77 px blur, no spread. */
-  shadow: { y: 27, blur: 77 },
-} as const;
+/** The recording card: same card, same place, in every recording step (defined by the stage). */
+export { RECORDING_CARD } from '@studio/stage';
 
 /** Captions: centred, on a solid chip, one line at a time. */
 export const CAPTION = {

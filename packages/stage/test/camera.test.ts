@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { cameraAt, restCamera, type CameraMove } from '../src/camera';
 
 const STAGE = { width: 1920, height: 1080 };
-// The video sits in a framed margin, smaller than the stage (as fitSource lays it out).
-const BOUNDS = { x: 96, y: 54, w: 1728, h: 972 };
+// The recording card (as fitSource lays it out).
+const BOUNDS = { x: 115, y: 96, w: 1690, h: 883 };
 
 /** The largest one-frame change in zoom speed (log/s) and pan speed (screen px/s) at 60 fps. */
 function maxJumps(moves: CameraMove[], from: number, to: number) {
@@ -47,13 +47,13 @@ describe('camera path', () => {
     expect(dp).toBeLessThan(200);
   });
 
-  it('starts and ends at rest, and holds on the target', () => {
+  it('starts and ends at rest, and holds still on the target (no drift)', () => {
     const to = { focusX: 900, focusY: 500, zoom: 1.5 };
     const moves = [{ start: 1, end: 4, to }];
     expect(cameraAt(0.5, moves, restCamera(STAGE), BOUNDS, STAGE)).toEqual(restCamera(STAGE));
     expect(cameraAt(4.5, moves, restCamera(STAGE), BOUNDS, STAGE)).toEqual(restCamera(STAGE));
     const mid = cameraAt(2.5, moves, restCamera(STAGE), BOUNDS, STAGE);
-    expect(mid.zoom).toBeGreaterThan(1.5);
-    expect(mid.zoom).toBeLessThan(1.5 * 1.031);
+    expect(mid).toEqual(to);
+    expect(cameraAt(3, moves, restCamera(STAGE), BOUNDS, STAGE)).toEqual(to);
   });
 });

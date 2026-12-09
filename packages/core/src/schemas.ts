@@ -213,6 +213,13 @@ export const SfxSettings = z.object({
 });
 export type SfxSettings = z.infer<typeof SfxSettings>;
 
+/**
+ * The video's ground (demo-video identity): Mist, light and the default, or Blackout, dark.
+ * One ground for the whole video.
+ */
+export const VideoGround = z.enum(['mist', 'blackout']);
+export type VideoGround = z.infer<typeof VideoGround>;
+
 export const Timeline = z
   .object({
     version: z.literal(1),
@@ -229,6 +236,8 @@ export const Timeline = z
     captions: z.array(Caption).default([]),
     /** Whether captions are drawn on the video (preview and export); the cues are kept either way. */
     showCaptions: z.boolean().default(true),
+    /** The plain, flat ground every scene sits on. */
+    ground: VideoGround.default('mist'),
     /** Mouse click sounds made from the recording's clicks (preview and export). */
     sfx: SfxSettings.default({ enabled: true, volume: 0.5 }),
     annotations: z.array(Annotation).default([]),

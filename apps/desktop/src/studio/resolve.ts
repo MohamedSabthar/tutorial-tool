@@ -7,6 +7,7 @@ import {
   type Timeline,
   type TimeMap,
 } from '@studio/core';
+import { recordingMotion, type Ground } from '@studio/overlay-sdk';
 import { fitSource, sourceToStage, type Fit } from '@studio/stage';
 import { coreTransitions } from '@studio/scenes-core';
 import { STAGE, type HostInstance } from './StageHost';
@@ -51,6 +52,15 @@ const FREEZING = new Set(
 
 export interface Resolved {
   tm: TimeMap;
+  /** The video's ground. */
+  ground: Ground;
+  /**
+   * How far the recording has settled into its card at output time t: 0 full screen (before the
+   * first recording step settles), 1 in the card.
+   */
+  settleAt: (t: number) => number;
+  /** The camera's extra zoom while a frame is held (1 = none, up to 1.04). */
+  holdZoomAt: (t: number) => number;
   fit: Fit | null;
   steps: StepSpan[];
   instances: HostInstance[];
@@ -159,7 +169,20 @@ export function resolveTimeline(tl: Timeline, _events: RecorderEvent[]): Resolve
     }
     return { recording, explainers: out, transition };
   };
-  return { tm, fit, steps, instances, sourceTime, videoRuns, layersAt };
+  // Settle once into the card; hold this frame (overlay-sdk `recordingMotion`).
+  const { settleAt, holdZoomAt } = recordingMotion(tm);
+  return {
+    tm,
+    ground: tl.ground,
+    settleAt,
+    holdZoomAt,
+    fit,
+    steps,
+    instances,
+    sourceTime,
+    videoRuns,
+    layersAt,
+  };
 }
 
 /** The step that contains output time t. */

@@ -233,7 +233,14 @@ describe('derive from take', () => {
   });
 });
 
-import { CAPTION_RULES, cuesFromVoice, mergeCaptions, wrapCaption } from '../src/index';
+import {
+  CAPTION_RULES,
+  captionEmphasis,
+  captionLineAt,
+  cuesFromVoice,
+  mergeCaptions,
+  wrapCaption,
+} from '../src/index';
 
 describe('captions', () => {
   const words = (text: string, start = 0, perWord = 0.4) =>
@@ -249,12 +256,35 @@ describe('captions', () => {
     words: words(text, 0, perWord),
   });
 
-  it('wraps into at most two balanced 42-character lines', () => {
+  it('fits one 42-character line, or two balanced lines when asked', () => {
     expect(wrapCaption('Short line.')).toBe('Short line.');
-    expect(wrapCaption('Set the base path to /greeting so clients reach your service')).toBe(
+    expect(wrapCaption('Set the base path to /greeting so clients reach your service')).toBeNull();
+    expect(wrapCaption('Set the base path to /greeting so clients reach your service', 42, 2)).toBe(
       'Set the base path to /greeting\nso clients reach your service',
     );
     expect(wrapCaption('x'.repeat(90))).toBeNull();
+  });
+
+  it('plays the two lines of an older cue one after another', () => {
+    const cue = { id: 'c', start: 10, end: 14, text: 'Set the base path\nto /greeting now' };
+    expect(captionLineAt(cue, 10.5)).toBe('Set the base path');
+    expect(captionLineAt(cue, 13.5)).toBe('to /greeting now');
+    expect(captionLineAt({ ...cue, text: 'One line.' }, 12)).toBe('One line.');
+  });
+
+  it('marks the capitalised names the voice stresses, not sentence starts', () => {
+    const strong = (line: string) =>
+      captionEmphasis(line)
+        .filter((w) => w.strong)
+        .map((w) => w.word);
+    expect(strong('Click Add Tool, then pick Knowledge Base.')).toEqual([
+      'Add',
+      'Tool,',
+      'Knowledge',
+      'Base.',
+    ]);
+    expect(strong('Open it. Then save.')).toEqual([]);
+    expect(strong('Now I can see "Deploy" here')).toEqual(['"Deploy"']);
   });
 
   it('packs words into cues within the limits, ending cues at sentence ends', () => {

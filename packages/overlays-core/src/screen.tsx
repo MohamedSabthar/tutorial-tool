@@ -1,11 +1,14 @@
 import { z } from 'zod';
-import { captionAt } from '@studio/core';
+import { captionAt, captionEmphasis, captionLineAt } from '@studio/core';
 import {
+  CAPTION,
   DomLayer,
   theme,
   useCaptions,
   useGsap,
+  useGround,
   useOverlayTime,
+  videoTheme,
   type OverlayMeta,
   type OverlayProps,
 } from '@studio/overlay-sdk';
@@ -249,7 +252,7 @@ type CaptionsProps = z.infer<typeof CaptionsProps>;
 export const captionsMeta: OverlayMeta = {
   name: 'Captions',
   description:
-    'Captions at the bottom of the frame: the captions track’s cue at each moment, or a fixed text when set.',
+    'Captions centred at the bottom of the frame, one line at a time on a solid chip (Sora 34 px, stressed words in 600): the captions track’s cue at each moment, or a fixed text when set.',
   props: CaptionsProps,
   defaultDuration: 3,
 };
@@ -257,8 +260,11 @@ export const captionsMeta: OverlayMeta = {
 export function Captions({ props }: OverlayProps<CaptionsProps>) {
   const cues = useCaptions();
   const { global: t } = useOverlayTime();
-  const text = props.text || captionAt(cues, t)?.text || '';
-  if (!text) return null;
+  const { colors } = useGround();
+  const cue = props.text ? null : captionAt(cues, t);
+  // One line at a time: a cue made before captions were one line plays its lines in turn.
+  const line = props.text ? props.text.split('\n')[0]! : cue ? captionLineAt(cue, t) : '';
+  if (!line) return null;
   return (
     <DomLayer>
       <div
@@ -266,26 +272,30 @@ export function Captions({ props }: OverlayProps<CaptionsProps>) {
           position: 'absolute',
           left: 0,
           right: 0,
-          bottom: 64,
+          bottom: CAPTION.bottom,
           display: 'flex',
           justifyContent: 'center',
         }}
       >
         <span
           style={{
-            maxWidth: 1300,
-            textAlign: 'center',
-            fontFamily: theme.font.sans,
-            fontSize: 38,
-            lineHeight: 1.3,
-            color: theme.color.white,
-            background: 'rgba(12,21,38,0.86)',
-            padding: '10px 24px',
-            borderRadius: 12,
-            whiteSpace: 'pre-line',
+            whiteSpace: 'nowrap',
+            fontFamily: videoTheme.font.sans,
+            fontSize: CAPTION.size,
+            fontWeight: videoTheme.weight.regular,
+            lineHeight: 1.2,
+            color: colors.ground,
+            background: colors.ink,
+            padding: `${CAPTION.padY}px ${CAPTION.padX}px`,
+            borderRadius: CAPTION.radius,
           }}
         >
-          {text}
+          {captionEmphasis(line).map(({ word, strong }, i) => (
+            <span key={i}>
+              {i > 0 && ' '}
+              {strong ? <b style={{ fontWeight: videoTheme.weight.semibold }}>{word}</b> : word}
+            </span>
+          ))}
         </span>
       </div>
     </DomLayer>

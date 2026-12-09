@@ -57,7 +57,7 @@ function inView(shot: Rect, box: Rect, fit: Fit): boolean {
   const b = sourceToStage(box, fit);
   const cam = clampCamera(
     { zoom: zoomFor(s), focusX: s.x + s.w / 2, focusY: s.y + s.h / 2 },
-    fit.rect,
+    fit.card,
     STAGE_SIZE,
   );
   const halfW = (STAGE_SIZE.width / 2 / cam.zoom) * 0.9;

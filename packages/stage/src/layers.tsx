@@ -10,7 +10,7 @@ import {
   type OrthographicCamera,
 } from 'three';
 import type { Rect } from '@studio/core';
-import { FRAME, fitSource, restCamera, sourceToStage, type CameraState, type Fit } from './camera';
+import { RECORDING_CARD, fitSource, restCamera, sourceToStage, type CameraState, type Fit } from './camera';
 import {
   canvasesMounted,
   createCanvasEntry,
@@ -55,7 +55,7 @@ export function useCamera() {
   const fallback = useMemo<CameraCtx>(
     () => ({
       camera: restCamera({ width, height }),
-      fit: { scale: 1, rect: { x: 0, y: 0, w: width, h: height } },
+      fit: { scale: 1, rect: { x: 0, y: 0, w: width, h: height }, card: { x: 0, y: 0, w: width, h: height } },
     }),
     [width, height],
   );
@@ -235,8 +235,14 @@ export function VideoPlane({
     return () => void liveVideos.delete(video);
   }, [video, exporting]);
 
-  // Rounded corners: an alpha mask the size of the fitted frame.
-  const mask = useMemo(() => roundedMask(fit.rect.w, fit.rect.h, FRAME.radius), [fit.rect.w, fit.rect.h]);
+  // The recording card: an alpha mask over the fitted frame that shows only the card, with
+  // rounded corners (the frame may reach past the card, which clips it).
+  const { x: fx, y: fy, w: fw, h: fh } = fit.rect;
+  const { x: kx, y: ky, w: kw, h: kh } = fit.card;
+  const mask = useMemo(
+    () => roundedMask(fw, fh, RECORDING_CARD.radius, { x: kx - fx, y: ky - fy, w: kw, h: kh }),
+    [fx, fy, fw, fh, kx, ky, kw, kh],
+  );
   useEffect(() => () => mask?.dispose(), [mask]);
 
   // Redraw on every decoded video frame.
@@ -321,8 +327,16 @@ export function DomLayer({ follow = false, children }: { follow?: boolean; child
   );
 }
 
-/** A white rounded rectangle on black, as an alpha map (null where there is no 2D canvas, e.g. tests). */
-function roundedMask(w: number, h: number, radius: number): CanvasTexture | null {
+/**
+ * A white rounded rectangle (`window`, in the frame's px; the whole frame by default) on black,
+ * as an alpha map the size of the frame. Null where there is no 2D canvas (tests).
+ */
+function roundedMask(
+  w: number,
+  h: number,
+  radius: number,
+  window: { x: number; y: number; w: number; h: number } = { x: 0, y: 0, w, h },
+): CanvasTexture | null {
   if (typeof document === 'undefined') return null;
   const canvas = document.createElement('canvas');
   const k = Math.min(1, 1024 / Math.max(w, h));
@@ -334,28 +348,55 @@ function roundedMask(w: number, h: number, radius: number): CanvasTexture | null
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   ctx.fillStyle = '#fff';
   ctx.beginPath();
-  ctx.roundRect(0, 0, canvas.width, canvas.height, radius * k);
+  const kx = canvas.width / w;
+  const ky = canvas.height / h;
+  ctx.roundRect(window.x * kx, window.y * ky, window.w * kx, window.h * ky, radius * Math.min(kx, ky));
   ctx.fill();
   return new CanvasTexture(canvas);
 }
 
 /**
- * The recording's frame at rest: a soft shadow under the rounded video, moving with the camera.
- * Put it before <Scene3D> so it sits behind the canvas.
+ * The recording card's one soft shadow, straight down, moving with the camera. Put it before
+ * <Scene3D> so it sits behind the canvas. `color` is the ground's shadow colour.
  */
-export function FrameShadow() {
+export function FrameShadow({ color }: { color: string }) {
+  const { fit } = useCamera();
+  const { shadow, radius } = RECORDING_CARD;
+  return (
+    <DomLayer follow>
+      <div
+        style={{
+          position: 'absolute',
+          left: fit.card.x,
+          top: fit.card.y,
+          width: fit.card.w,
+          height: fit.card.h,
+          borderRadius: radius,
+          boxShadow: `0 ${shadow.y}px ${shadow.blur}px 0 ${color}`,
+        }}
+      />
+    </DomLayer>
+  );
+}
+
+/**
+ * The recording card's 2 px border, over the edge of the recording, moving with the camera.
+ * Put it after <Scene3D>. `color` is the ground's line colour.
+ */
+export function FrameBorder({ color }: { color: string }) {
   const { fit } = useCamera();
   return (
     <DomLayer follow>
       <div
         style={{
           position: 'absolute',
-          left: fit.rect.x,
-          top: fit.rect.y,
-          width: fit.rect.w,
-          height: fit.rect.h,
-          borderRadius: FRAME.radius,
-          boxShadow: FRAME.shadow,
+          left: fit.card.x,
+          top: fit.card.y,
+          width: fit.card.w,
+          height: fit.card.h,
+          boxSizing: 'border-box',
+          border: `${RECORDING_CARD.border}px solid ${color}`,
+          borderRadius: RECORDING_CARD.radius,
         }}
       />
     </DomLayer>

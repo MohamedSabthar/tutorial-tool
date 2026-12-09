@@ -121,6 +121,9 @@ export function RenderScreen({ slug }: { slug: string }) {
         registry={registry}
         captions={timeline.captions}
         layers={resolved.layersAt(t)}
+        ground={resolved.ground}
+        settle={resolved.settleAt(t)}
+        holdZoom={resolved.holdZoomAt(t)}
         mode={exportMode ? 'export' : 'preview'}
         onOverlayError={(id, e) => {
           errors.current[id] = e.message;
