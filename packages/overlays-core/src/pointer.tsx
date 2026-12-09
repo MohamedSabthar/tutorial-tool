@@ -143,21 +143,6 @@ export function ClickRipple({ props }: OverlayProps<RippleProps>) {
         const glow = `color-mix(in srgb, ${colors.accent} 50%, transparent)`;
         return (
           <span key={i}>
-            {r.core && (
-              <span
-                style={{
-                  position: 'absolute',
-                  left: p.x - R.coreSize / 2,
-                  top: p.y - R.coreSize / 2,
-                  width: R.coreSize,
-                  height: R.coreSize,
-                  borderRadius: '50%',
-                  background: `radial-gradient(circle, ${colors.accent} 0, transparent 70%)`,
-                  opacity: r.core.opacity,
-                  transform: `scale(${r.core.scale})`,
-                }}
-              />
-            )}
             {r.rings.map((g, j) => (
               <span
                 key={j}

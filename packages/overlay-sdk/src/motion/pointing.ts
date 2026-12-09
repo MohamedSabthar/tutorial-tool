@@ -7,11 +7,10 @@ import { clamp, ease, lerp, segment } from './ease';
  */
 export const POINTER = {
   /**
-   * Click ring: a ripple at the pointer tip on every click. `rings` thin accent rings (two) (`stroke` px
-   * on screen, with a soft glow) spread out one after another, `gap` seconds apart, each growing
+   * Click ring: a ripple at the pointer tip on every click. Two thin accent rings (`stroke` px on
+   * screen, with a soft glow; never more than two) spread out `gap` seconds apart, each growing
    * from `from` to full `size` over `spread` seconds (decelerating, like water) and fading as it
-   * goes; a soft accent drop (`core` opacity) sits at the centre for the first `coreFor` seconds.
-   * Light enough that what was clicked stays readable. `length` is the whole ripple.
+   * goes. Nothing else is drawn, so what was clicked stays readable. `length` is the whole ripple.
    */
   ring: {
     size: 96,
@@ -22,9 +21,6 @@ export const POINTER = {
     stroke: 3,
     opacity: 0.85,
     from: 0.12,
-    core: 0.35,
-    coreFor: 0.3,
-    coreSize: 26,
   },
   /** Highlight box: draws in 6 f, then a faint fill; same padding on every side, no gap. */
   box: { stroke: 5, radius: 19, padding: 10, draw: 6 / 30, fill: 0.08, fillIn: 0.4, out: 0.3 },
@@ -76,26 +72,25 @@ export function envelope(t: number, dur: number, inFor: number, outFor: number, 
 }
 
 /**
- * The click ripple at `u` seconds after the click: each visible ring's scale and opacity, and
- * the centre drop's, or null once it is gone. `length` stretches or shortens the whole ripple.
+ * The click ripple at `u` seconds after the click: each visible ring's scale and opacity (at
+ * most two), or null once it is gone. `length` stretches or shortens the whole ripple.
  */
 export function ringAt(
   u: number,
   length: number = POINTER.ring.length,
-): { rings: { scale: number; opacity: number }[]; core: { scale: number; opacity: number } | null } | null {
+): { rings: { scale: number; opacity: number }[] } | null {
   const r = POINTER.ring;
   if (u < 0 || u >= length) return null;
   // Time in the ripple's own seconds.
   const v = u * (r.length / length);
   const rings: { scale: number; opacity: number }[] = [];
-  for (let i = 0; i < r.rings; i++) {
+  for (let i = 0; i < Math.min(2, r.rings); i++) {
     const x = (v - i * r.gap) / r.spread;
     if (x < 0 || x >= 1) continue;
     const grow = 1 - (1 - x) * (1 - x);
     rings.push({ scale: lerp(r.from, 1, grow), opacity: r.opacity * Math.pow(1 - x, 1.3) });
   }
-  const core = v < r.coreFor ? { scale: 1 + v, opacity: r.core * (1 - v / r.coreFor) } : null;
-  return { rings, core };
+  return { rings };
 }
 
 /** Highlight box: how much of the outline is drawn (0..1) and the fill's opacity. */
