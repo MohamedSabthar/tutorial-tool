@@ -194,17 +194,16 @@ describe('recording motion', () => {
 });
 
 describe('pointing out', () => {
-  it('click ripple: at most two rings spreading out one after the other, then gone', () => {
+  it('click ripple: one very light ring spreading out from the click, then gone', () => {
     const r = POINTER.ring;
+    expect(r.opacity).toBeLessThanOrEqual(0.3);
     expect(ringAt(-0.01)).toBeNull();
     expect(ringAt(0)).toEqual({ rings: [{ scale: r.from, opacity: r.opacity }] });
-    // Part way: both rings out, the first the wider; never a third.
     const mid = ringAt(0.3)!;
-    expect(mid.rings).toHaveLength(2);
-    expect(mid.rings[0]!.scale).toBeGreaterThan(mid.rings[1]!.scale);
-    // The second ring is a very faint echo of the first.
-    expect(mid.rings[1]!.opacity).toBeLessThan(r.opacity * r.echo);
-    for (let u = 0; u < r.length; u += 0.02) expect(ringAt(u)!.rings.length).toBeLessThanOrEqual(2);
+    expect(mid.rings).toHaveLength(1);
+    expect(mid.rings[0]!.scale).toBeGreaterThan(0.6);
+    expect(mid.rings[0]!.opacity).toBeLessThan(r.opacity);
+    for (let u = 0; u < r.length; u += 0.02) expect(ringAt(u)!.rings.length).toBe(1);
     // A shorter length plays the same ripple faster.
     expect(ringAt(0.15, r.length / 2)).toEqual(mid);
     expect(ringAt(r.length)).toBeNull();

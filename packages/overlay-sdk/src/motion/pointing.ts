@@ -7,21 +7,21 @@ import { clamp, ease, lerp, segment } from './ease';
  */
 export const POINTER = {
   /**
-   * Click ring: a ripple at the pointer tip on every click. Two thin accent rings (`stroke` px on
-   * screen, with a soft glow; never more than two) spread out `gap` seconds apart, each growing
-   * from `from` to full `size` over `spread` seconds (decelerating, like water) and fading as it
-   * goes; the second is a very faint echo (`echo` of the first's strength). Nothing else is drawn, so what was clicked stays readable. `length` is the whole ripple.
+   * Click ring: one thin, very light accent ring (`stroke` px on screen, with a soft glow) at the
+   * pointer tip on every click, growing from `from` to full `size` over `spread` seconds
+   * (decelerating, like a ripple on water) and fading as it goes. `rings` and `gap` allow a
+   * trailing echo ring (at `echo` of the first's strength), off by default; never more than two.
+   * Nothing else is drawn, so what was clicked stays readable. `length` is the whole ripple.
    */
   ring: {
     size: 76,
-    rings: 2,
+    rings: 1,
     gap: 0.18,
     spread: 0.6,
-    length: 0.78,
+    length: 0.6,
     stroke: 3,
-    opacity: 0.65,
+    opacity: 0.25,
     from: 0.12,
-    /** The second ring's strength against the first: a very faint echo. */
     echo: 0.2,
   },
   /** Highlight box: draws in 6 f, then a faint fill; same padding on every side, no gap. */
