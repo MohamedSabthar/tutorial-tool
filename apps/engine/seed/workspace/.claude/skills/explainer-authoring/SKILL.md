@@ -1,6 +1,6 @@
 ---
 name: explainer-authoring
-description: How to write and place animated explainer scenes (full-frame motion graphics with their own narration, inserted between recorded steps) - reuse first, the ten built-in patterns, beats tied to the narration, the diagram kit, the demo-video identity's look, recorded frames, and checking the result. Read before creating or editing anything under scenes/ or projects/*/scenes/, or adding an explainer scene to the timeline.
+description: How to write and place animated explainer scenes (full-frame motion graphics with their own narration, inserted between recorded steps) - relevant, relatable motion graphics, reuse first, the ten built-in patterns, beats tied to the narration, the diagram kit, the demo-video identity's look, recorded frames, and checking the result. Read before creating or editing anything under scenes/ or projects/*/scenes/, or adding an explainer scene to the timeline.
 ---
 
 # Explainer scenes
@@ -8,6 +8,31 @@ description: How to write and place animated explainer scenes (full-frame motion
 An explainer is a full-frame scene in the timeline between recorded parts (`kind: "explainer"`
 scenes). It has a component, props, narration lines and beats. Its length follows its narration
 (`duration: "auto"`): estimated from the text until it is voiced, then from the voice-over.
+
+## Motion graphics: relevant and relatable (always)
+
+Every explainer is a good motion graphic, designed or built-in. The idea is **shown happening**:
+things travel, connect, fill, split, switch on, as the voice says them. It is never a slide:
+no headline with bullets, no wall of boxes that just fade in, no text standing in for a picture.
+
+- **Relevant.** Draw this tutorial's own things: its agent, services, tools and records by
+  their real names, the real question, request and response, values from the recording. Each
+  beat's motion shows exactly what its narration line says, at that moment. Nothing decorative,
+  nothing the voice doesn't mention.
+- **Relatable.** Give the idea a picture the viewer already knows: a request as a message that
+  travels and comes back, memory as notes the agent keeps, a queue as a line that moves, a
+  tool call as a hand-off, an approval as a gate that opens. Where it helps, use the familiar
+  shape of the product (`RecordingFrame`, or a simplified piece of its UI) so the explainer
+  connects to what the viewer sees next in the recording.
+- **The motion is the explanation.** Pick the move that carries the meaning (travel for a call,
+  fill for a count, split for parsing, merge for combining, light up for "this one", switch for
+  a state change) and let one thing change per beat. Build part by part; the whole picture
+  arrives last.
+- **Within the identity.** Calm and purposeful: the kit's eases, Cobalt for what matters,
+  flat ground, nothing idle moving, no bounce or spin, nothing under 24 px.
+- **Test it muted.** With the sound off, the motion alone should still tell the idea. If a
+  beat would work as a still slide, redesign that beat. If it only works with a long label,
+  find a better picture.
 
 ## Designed or built-in
 
@@ -168,7 +193,8 @@ start from the idea, not from a template.
    - things that should line up and don't: box edges and centres, equal gaps and padding, a
      row or column that drifts, lines that miss a box edge or end short of it;
    - the 7% margins, the 54 px top, the caption zone; nothing under 24 px; no orange text;
-   - each beat's frame showing what the storyboard says, one change at a time.
+   - each beat's frame showing what the storyboard says, one change at a time, as a motion
+     graphic with this tutorial's names and a relatable picture, not a slide of text.
    Then review again. `explainer_done` refuses until the scene as it is now has passed a full
    review; if something truly can't be fixed, finish with `unresolved` saying what and why.
 

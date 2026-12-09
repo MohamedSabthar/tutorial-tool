@@ -98,7 +98,7 @@ export function explainerTools(ctx: ToolContext) {
           ];
           if (frames === 'all') {
             lines.push(
-              'Review every frame below at full size against the demo-video identity checklist: text that overflows, is cut off, touches a border or sits on something; boxes, lines and text that should line up but don\'t (shared edges, centres, equal gaps and padding); lines that miss a box edge; anything off the 7% margins or in the caption zone; a beat that shows the wrong thing. Fix only what you find, then run check_scene({"sceneId": "' +
+              'Review every frame below at full size against the demo-video identity checklist: text that overflows, is cut off, touches a border or sits on something; boxes, lines and text that should line up but don\'t (shared edges, centres, equal gaps and padding); lines that miss a box edge; anything off the 7% margins or in the caption zone; a beat that shows the wrong thing, or reads as a slide of text instead of a motion graphic with this tutorial\'s names and a relatable picture. Fix only what you find, then run check_scene({"sceneId": "' +
                 sceneId +
                 '", "frames": "all"}) again until it passes and every frame looks right.',
             );

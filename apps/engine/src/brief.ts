@@ -27,6 +27,7 @@ export function renderBrief(md: string, project: Project, brief: Brief): string 
         ? '- Explainers: propose them where a concept is easier to show than to click through. Design and code each one for what it explains (explainer-authoring skill, "Designed scenes"); built-in scenes only as parts.'
         : '- Explainers: propose them where a concept is easier to show than to click through. Use the built-in scenes, filled in with props.',
     '- Video look: the Choreo Labs demo-video identity (choreo-labs-demo-video-identity skill). Plan every overlay, explainer beat and transition against it.',
+    "- Explainers are motion graphics, relevant and relatable: the idea shown happening with this tutorial's own names and a picture the viewer already knows, never a slide of text (explainer-authoring skill).",
     ...(brief.notes.trim() ? ['', brief.notes.trim()] : []),
   ].join('\n');
   const references = brief.references.length

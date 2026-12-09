@@ -46,6 +46,8 @@ is the brief.
 - Video look: the demo-video identity. One ground (Mist or Blackout), Sora, Cobalt for what
   matters, signal orange only as a small dot or rule, nothing under 24 px, 7% margins, the
   bottom 15% left to captions, one pointer per target. The checks enforce it.
+- Explainers: good motion graphics, relevant and relatable. Show the idea happening with the
+  tutorial's own names and a picture the viewer already knows; never a slide of text.
 - Narration: sentence case, second person ("you"), about 150 words per minute.
 - Hold about 0.6–1 s after each click before the next action; 1–1.5 s after big screen changes.
 - Step ids \`s1\`, \`s2\`, … in order; step titles are short imperative sentences.
