@@ -6,8 +6,13 @@ import { clamp, ease, lerp, segment } from './ease';
  * function is pure: the same time always gives the same frame.
  */
 export const POINTER = {
-  /** Click ring: a filled accent circle at the pointer tip on every click (ring 10 f). */
-  ring: { size: 61, length: 10 / 30, opacity: 0.26, from: 0.2, to: 1.1 },
+  /**
+   * Click ring: at the pointer tip on every click, a filled accent disc (`opacity`) under the
+   * kit's accent outline (`stroke` px, `strokeOpacity`), growing from `from` to `to` over the
+   * kit's 0.5 s and fading evenly. Stronger than the kit tile's 26% disc so it reads on a busy
+   * product screen.
+   */
+  ring: { size: 64, length: 0.5, opacity: 0.4, stroke: 4, strokeOpacity: 0.95, from: 0.2, to: 1.1 },
   /** Highlight box: draws in 6 f, then a faint fill; same padding on every side, no gap. */
   box: { stroke: 5, radius: 19, padding: 10, draw: 6 / 30, fill: 0.08, fillIn: 0.4, out: 0.3 },
   /** Focus: everything else steps back in 12 f; a box draws round the area in 0.5 s. */
@@ -65,7 +70,9 @@ export function ringAt(
   if (u < 0 || u >= length) return null;
   const k = ease.enter(u / length);
   const r = POINTER.ring;
-  return { scale: lerp(r.from, r.to, k), opacity: r.opacity * (1 - k) };
+  // Grows fast (enter ease) but fades evenly, so it stays visible for most of its length.
+  const fade = 1 - ease.exit(u / length);
+  return { scale: lerp(r.from, r.to, k), opacity: fade };
 }
 
 /** Highlight box: how much of the outline is drawn (0..1) and the fill's opacity. */

@@ -194,12 +194,14 @@ describe('recording motion', () => {
 });
 
 describe('pointing out', () => {
-  it('click ring grows and fades over 10 frames, then is gone', () => {
+  it("click ring grows fast and fades evenly over the kit's 0.5 s, then is gone", () => {
+    expect(POINTER.ring.length).toBe(0.5);
     expect(ringAt(-0.01)).toBeNull();
-    expect(ringAt(0)).toEqual({ scale: POINTER.ring.from, opacity: POINTER.ring.opacity });
+    expect(ringAt(0)).toEqual({ scale: POINTER.ring.from, opacity: 1 });
     const mid = ringAt(POINTER.ring.length / 2)!;
     expect(mid.scale).toBeGreaterThan(0.8);
-    expect(mid.opacity).toBeLessThan(0.1);
+    // Still clearly visible half way through.
+    expect(mid.opacity).toBeGreaterThan(0.6);
     expect(ringAt(POINTER.ring.length)).toBeNull();
   });
 

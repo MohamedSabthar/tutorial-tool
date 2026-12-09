@@ -150,11 +150,30 @@ export function ClickRipple({ props }: OverlayProps<RippleProps>) {
               width: size,
               height: size,
               borderRadius: '50%',
-              background: colors.accent,
               opacity: r.opacity,
               transform: `scale(${r.scale})`,
             }}
-          />
+          >
+            <span
+              style={{
+                position: 'absolute',
+                inset: 0,
+                borderRadius: '50%',
+                background: colors.accent,
+                opacity: POINTER.ring.opacity,
+              }}
+            />
+            <span
+              style={{
+                position: 'absolute',
+                inset: 0,
+                borderRadius: '50%',
+                border: `${POINTER.ring.stroke}px solid ${colors.accent}`,
+                boxSizing: 'border-box',
+                opacity: POINTER.ring.strokeOpacity,
+              }}
+            />
+          </span>
         );
       })}
     </DomLayer>
