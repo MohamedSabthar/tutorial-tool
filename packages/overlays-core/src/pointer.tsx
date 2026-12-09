@@ -131,7 +131,6 @@ export function ClickRipple({ props }: OverlayProps<RippleProps>) {
   if (!rec) return null;
   const st = rec.sourceTime(t);
   const length = props.length ?? POINTER.ring.length;
-  const size = POINTER.ring.size;
   return (
     <DomLayer follow>
       {rec.events.map((e, i) => {
@@ -140,39 +139,44 @@ export function ClickRipple({ props }: OverlayProps<RippleProps>) {
         const r = ringAt(st - c.t, length);
         if (!r) return null;
         const p = sourceToStage({ x: c.x, y: c.y, w: 0, h: 0 }, rec.fit);
+        const R = POINTER.ring;
+        const glow = `color-mix(in srgb, ${colors.accent} 50%, transparent)`;
         return (
-          <span
-            key={i}
-            style={{
-              position: 'absolute',
-              left: p.x - size / 2,
-              top: p.y - size / 2,
-              width: size,
-              height: size,
-              borderRadius: '50%',
-              opacity: r.opacity,
-              transform: `scale(${r.scale})`,
-            }}
-          >
-            <span
-              style={{
-                position: 'absolute',
-                inset: 0,
-                borderRadius: '50%',
-                background: colors.accent,
-                opacity: POINTER.ring.opacity,
-              }}
-            />
-            <span
-              style={{
-                position: 'absolute',
-                inset: 0,
-                borderRadius: '50%',
-                border: `${POINTER.ring.stroke}px solid ${colors.accent}`,
-                boxSizing: 'border-box',
-                opacity: POINTER.ring.strokeOpacity,
-              }}
-            />
+          <span key={i}>
+            {r.core && (
+              <span
+                style={{
+                  position: 'absolute',
+                  left: p.x - R.coreSize / 2,
+                  top: p.y - R.coreSize / 2,
+                  width: R.coreSize,
+                  height: R.coreSize,
+                  borderRadius: '50%',
+                  background: `radial-gradient(circle, ${colors.accent} 0, transparent 70%)`,
+                  opacity: r.core.opacity,
+                  transform: `scale(${r.core.scale})`,
+                }}
+              />
+            )}
+            {r.rings.map((g, j) => (
+              <span
+                key={j}
+                style={{
+                  position: 'absolute',
+                  left: p.x - R.size / 2,
+                  top: p.y - R.size / 2,
+                  width: R.size,
+                  height: R.size,
+                  boxSizing: 'border-box',
+                  borderRadius: '50%',
+                  // The line and glow keep their on-screen width while the ring grows.
+                  border: `${R.stroke / g.scale}px solid ${colors.accent}`,
+                  boxShadow: `0 0 ${6 / g.scale}px ${glow}, inset 0 0 ${6 / g.scale}px ${glow}`,
+                  opacity: g.opacity,
+                  transform: `scale(${g.scale})`,
+                }}
+              />
+            ))}
           </span>
         );
       })}

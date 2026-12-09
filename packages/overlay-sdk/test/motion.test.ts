@@ -194,15 +194,20 @@ describe('recording motion', () => {
 });
 
 describe('pointing out', () => {
-  it("click ring grows fast and fades evenly over the kit's 0.5 s, then is gone", () => {
-    expect(POINTER.ring.length).toBe(0.5);
+  it('click ripple: rings spread out one after another, a drop at the centre, then gone', () => {
+    const r = POINTER.ring;
     expect(ringAt(-0.01)).toBeNull();
-    expect(ringAt(0)).toEqual({ scale: POINTER.ring.from, opacity: 1 });
-    const mid = ringAt(POINTER.ring.length / 2)!;
-    expect(mid.scale).toBeGreaterThan(0.8);
-    // Still clearly visible half way through.
-    expect(mid.opacity).toBeGreaterThan(0.6);
-    expect(ringAt(POINTER.ring.length)).toBeNull();
+    const start = ringAt(0)!;
+    expect(start.rings).toEqual([{ scale: r.from, opacity: r.opacity }]);
+    expect(start.core).toEqual({ scale: 1, opacity: r.core });
+    // Part way: all three rings out, the first the widest, and the drop gone.
+    const mid = ringAt(0.4)!;
+    expect(mid.rings).toHaveLength(3);
+    expect(mid.rings[0]!.scale).toBeGreaterThan(mid.rings[1]!.scale);
+    expect(mid.core).toBeNull();
+    // A shorter length plays the same ripple faster.
+    expect(ringAt(0.2, r.length / 2)).toEqual(mid);
+    expect(ringAt(r.length)).toBeNull();
   });
 
   it('highlight box draws in 6 frames, fills to 8%, and is gone at the end', () => {

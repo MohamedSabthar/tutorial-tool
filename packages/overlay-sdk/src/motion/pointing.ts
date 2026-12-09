@@ -7,12 +7,25 @@ import { clamp, ease, lerp, segment } from './ease';
  */
 export const POINTER = {
   /**
-   * Click ring: at the pointer tip on every click, a filled accent disc (`opacity`) under the
-   * kit's accent outline (`stroke` px, `strokeOpacity`), growing from `from` to `to` over the
-   * kit's 0.5 s and fading evenly. Stronger than the kit tile's 26% disc so it reads on a busy
-   * product screen.
+   * Click ring: a ripple at the pointer tip on every click. `rings` thin accent rings (`stroke` px
+   * on screen, with a soft glow) spread out one after another, `gap` seconds apart, each growing
+   * from `from` to full `size` over `spread` seconds (decelerating, like water) and fading as it
+   * goes; a soft accent drop (`core` opacity) sits at the centre for the first `coreFor` seconds.
+   * Light enough that what was clicked stays readable. `length` is the whole ripple.
    */
-  ring: { size: 64, length: 0.5, opacity: 0.4, stroke: 4, strokeOpacity: 0.95, from: 0.2, to: 1.1 },
+  ring: {
+    size: 96,
+    rings: 3,
+    gap: 0.15,
+    spread: 0.6,
+    length: 0.9,
+    stroke: 3,
+    opacity: 0.85,
+    from: 0.12,
+    core: 0.35,
+    coreFor: 0.3,
+    coreSize: 26,
+  },
   /** Highlight box: draws in 6 f, then a faint fill; same padding on every side, no gap. */
   box: { stroke: 5, radius: 19, padding: 10, draw: 6 / 30, fill: 0.08, fillIn: 0.4, out: 0.3 },
   /** Focus: everything else steps back in 12 f; a box draws round the area in 0.5 s. */
@@ -62,17 +75,27 @@ export function envelope(t: number, dur: number, inFor: number, outFor: number, 
   return segment(t, 0, inFor, inEase) * (1 - segment(t, dur - outFor, outFor, ease.exit));
 }
 
-/** Click ring at `u` seconds after the click: scale and opacity, or null once it is gone. */
+/**
+ * The click ripple at `u` seconds after the click: each visible ring's scale and opacity, and
+ * the centre drop's, or null once it is gone. `length` stretches or shortens the whole ripple.
+ */
 export function ringAt(
   u: number,
   length: number = POINTER.ring.length,
-): { scale: number; opacity: number } | null {
-  if (u < 0 || u >= length) return null;
-  const k = ease.enter(u / length);
+): { rings: { scale: number; opacity: number }[]; core: { scale: number; opacity: number } | null } | null {
   const r = POINTER.ring;
-  // Grows fast (enter ease) but fades evenly, so it stays visible for most of its length.
-  const fade = 1 - ease.exit(u / length);
-  return { scale: lerp(r.from, r.to, k), opacity: fade };
+  if (u < 0 || u >= length) return null;
+  // Time in the ripple's own seconds.
+  const v = u * (r.length / length);
+  const rings: { scale: number; opacity: number }[] = [];
+  for (let i = 0; i < r.rings; i++) {
+    const x = (v - i * r.gap) / r.spread;
+    if (x < 0 || x >= 1) continue;
+    const grow = 1 - (1 - x) * (1 - x);
+    rings.push({ scale: lerp(r.from, 1, grow), opacity: r.opacity * Math.pow(1 - x, 1.3) });
+  }
+  const core = v < r.coreFor ? { scale: 1 + v, opacity: r.core * (1 - v / r.coreFor) } : null;
+  return { rings, core };
 }
 
 /** Highlight box: how much of the outline is drawn (0..1) and the fill's opacity. */
