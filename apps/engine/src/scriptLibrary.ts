@@ -277,27 +277,51 @@ export class ScriptLibrary {
   }
 
   /**
-   * A full run of `script` passed: the portions it imports are verified at their code now.
-   * Returns the names it verified.
+   * A full run of `script` passed: the portions it imports are verified at their code now, and
+   * so are the library portions those call (same module, or imported from a sibling module),
+   * which ran with them. Returns the names it verified.
    */
   async verify(script: string, run: { slug: string; mode: string }): Promise<string[]> {
     const used = libraryImports(script, this.skill);
     if (!used.length) return [];
     const cat = await this.catalogue();
     const live = await this.list();
-    const done: string[] = [];
-    for (const { module, names } of used)
-      for (const name of names) {
-        const p = live.find((x) => x.module === module && x.name === name);
-        if (!p || p.missing) continue;
-        let entry = cat.portions.find((x) => x.module === module && x.name === name);
-        if (!entry) {
-          entry = PortionEntry.parse({ name, module, kind: 'helper', summary: p.summary, updated: now() });
-          cat.portions.push(entry);
-        }
-        entry.verified = { hash: p.hash, slug: run.slug, mode: run.mode, at: now() };
-        done.push(name);
+    const parsed = new Map<string, ReturnType<typeof parseModule> & { siblings: Map<string, string> }>();
+    const mod = async (m: string) => {
+      if (!parsed.has(m)) {
+        const src = (await this.source(m)) ?? '';
+        parsed.set(m, { ...parseModule(src), siblings: siblingImports(src) });
       }
+      return parsed.get(m)!;
+    };
+    // The imported portions and, transitively, the library code they call.
+    const queue = used.flatMap(({ module, names }) => names.map((name) => ({ module, name })));
+    const seen = new Set<string>();
+    const done: string[] = [];
+    while (queue.length) {
+      const { module, name } = queue.shift()!;
+      const key = `${module}#${name}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const p = live.find((x) => x.module === module && x.name === name);
+      if (!p || p.missing) continue;
+      let entry = cat.portions.find((x) => x.module === module && x.name === name);
+      if (!entry) {
+        entry = PortionEntry.parse({ name, module, kind: 'helper', summary: p.summary, updated: now() });
+        cat.portions.push(entry);
+      }
+      entry.verified = { hash: p.hash, slug: run.slug, mode: run.mode, at: now() };
+      done.push(name);
+      const m = await mod(module);
+      const text = m.decls.get(name)?.text.replace(/\/\*[\s\S]*?\*\//g, '') ?? '';
+      const ids = new Set(text.match(/[A-Za-z_$][\w$]*/g) ?? []);
+      for (const id of ids) {
+        if (id === name) continue;
+        if (m.decls.has(id)) queue.push({ module, name: id });
+        const from = m.siblings.get(id);
+        if (from) queue.push({ module: from, name: id });
+      }
+    }
     if (done.length) await this.saveCatalogue(cat);
     return done;
   }
@@ -385,6 +409,20 @@ export function libraryImports(src: string, skill: string): { module: string; na
     const bindings = st.importClause?.namedBindings;
     if (!m || !bindings || !ts.isNamedImports(bindings)) continue;
     out.push({ module: m[1]!, names: bindings.elements.map((e) => (e.propertyName ?? e.name).text) });
+  }
+  return out;
+}
+
+/** Names a library module imports from its sibling modules ("./runtime"): name → module. */
+function siblingImports(src: string): Map<string, string> {
+  const sf = ts.createSourceFile('m.ts', src, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
+  const out = new Map<string, string>();
+  for (const st of sf.statements) {
+    if (!ts.isImportDeclaration(st) || !ts.isStringLiteral(st.moduleSpecifier)) continue;
+    const m = /^\.\/([a-z][a-z0-9-]*)(?:\.ts)?$/.exec(st.moduleSpecifier.text);
+    const b = st.importClause?.namedBindings;
+    if (!m || !b || !ts.isNamedImports(b)) continue;
+    for (const e of b.elements) out.set(e.name.text, m[1]!);
   }
   return out;
 }

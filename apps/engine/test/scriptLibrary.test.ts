@@ -153,6 +153,46 @@ describe('ScriptLibrary', () => {
   });
 });
 
+describe('ScriptLibrary verification', () => {
+  it('also verifies the library code an imported portion calls, in its module or a sibling', async () => {
+    const ws = await mkdtemp(path.join(os.tmpdir(), 'lib-'));
+    const lib = new ScriptLibrary(ws, 'agent-builder');
+    await lib.save({
+      module: 'runtime',
+      name: 'findUp',
+      code: 'export function findUp(a: string) {\n  return a;\n}',
+      kind: 'helper',
+      summary: 'finds',
+    });
+    await lib.save({
+      module: 'runtime',
+      name: 'unused',
+      code: 'export const unused = 1;',
+      kind: 'helper',
+      summary: 'not called',
+    });
+    await lib.save({
+      module: 'mocks',
+      name: 'URL',
+      code: "export const URL = 'x';",
+      kind: 'helper',
+      summary: 'url',
+    });
+    await lib.save({
+      module: 'mocks',
+      name: 'ensure',
+      code: '/** Uses findUp. */\nexport function ensure() {\n  return findUp(URL);\n}',
+      kind: 'setup',
+      summary: 'ensures',
+      imports: ["import { findUp } from './runtime'"],
+    });
+    const done = await lib.verify(script(['ensure'], 'mocks'), { slug: 'p', mode: 'dry' });
+    expect(done.sort()).toEqual(['URL', 'ensure', 'findUp']);
+    expect((await lib.list()).find((p) => p.name === 'unused')!.state).toBe('draft, not verified yet');
+    await rm(ws, { recursive: true, force: true });
+  });
+});
+
 describe('libraryImports and productSkill', () => {
   it("reads a script's imports from the product's library only", () => {
     const src = [
