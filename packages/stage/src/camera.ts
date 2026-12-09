@@ -4,8 +4,8 @@ import type { Rect } from '@studio/core';
 /**
  * Coordinates:
  * - source px: pixels of the recorded frame (events, bboxes)
- * - stage px: the 1920×1080 composition; the source frame fills the recording card
- *   (`RECORDING_CARD`), a fixed window on the video's ground
+ * - stage px: the 1920×1080 composition; the source frame is the recording card
+ *   (`RECORDING_CARD`), fitted 44 px inside the frame on the video's ground
  * - the camera zooms around a focus point in stage px: at zoom z, stage point `focus`
  *   appears at the stage centre and everything is scaled by z.
  */
@@ -22,52 +22,59 @@ export interface Fit {
 export const STAGE_SIZE = { width: 1920, height: 1080 } as const;
 
 /**
- * The recording card of the demo-video identity (1920 × 1080): same card, same place, in every
- * recording step. 23 px corners, a 2 px border in the ground's line colour, and one soft shadow
- * straight down (0 x, 27 px y, 77 px blur, no spread). The recording fills it edge to edge.
+ * The recording card: the product keeps its earlier size and place. The whole recording fits
+ * inside the frame with `inset` px on its tighter side, centred, and nothing is cropped. The
+ * card takes the identity's styling: 23 px corners, a 2 px border in the ground's line colour
+ * and one soft shadow straight down (0 x, 27 px y, 77 px blur, no spread). `x`/`y`/`width`/
+ * `height` are the card for a 16:9 recording (the usual case), for things placed before a
+ * recording is known.
  */
+const INSET = 44;
+const CARD_16_9 = (() => {
+  const h = STAGE_SIZE.height - 2 * INSET;
+  const w = (h * 16) / 9;
+  return { x: (STAGE_SIZE.width - w) / 2, y: INSET, width: w, height: h };
+})();
 export const RECORDING_CARD = {
-  x: 115,
-  y: 96,
-  width: 1690,
-  height: 883,
+  ...CARD_16_9,
+  inset: INSET,
   radius: 23,
   border: 2,
   shadow: { y: 27, blur: 77 },
 } as const;
 
-/** The card as a rect, scaled for a stage that isn't 1920 × 1080. */
-export function cardRect(stage: { width: number; height: number } = STAGE_SIZE): Rect {
-  const k = stage.width / STAGE_SIZE.width;
-  return {
-    x: RECORDING_CARD.x * k,
-    y: RECORDING_CARD.y * (stage.height / STAGE_SIZE.height),
-    w: RECORDING_CARD.width * k,
-    h: RECORDING_CARD.height * (stage.height / STAGE_SIZE.height),
-  };
+/** The card for a recording of size `src` (16:9 when not given), scaled for the stage. */
+export function cardRect(
+  stage: { width: number; height: number } = STAGE_SIZE,
+  src: { width: number; height: number } = { width: 16, height: 9 },
+): Rect {
+  return fitSource(src, stage).card;
 }
 
 /**
- * Fits the recording into the card: it covers the card edge to edge, centred, and the card
- * clips what reaches past it. (A 16:9 recording loses about 3.5% at the top and bottom.)
+ * Fits the recording into the frame: the whole recording, `inset` px from the frame on its
+ * tighter side, centred. The card is the recording's own rect, so nothing is cropped.
  */
 export function fitSource(
   src: { width: number; height: number },
   stage: { width: number; height: number },
+  inset: number = INSET * (stage.width / STAGE_SIZE.width),
 ): Fit {
-  const card = cardRect(stage);
-  const scale = Math.max(card.w / src.width, card.h / src.height);
+  const scale = Math.min((stage.width - 2 * inset) / src.width, (stage.height - 2 * inset) / src.height);
   const w = src.width * scale;
   const h = src.height * scale;
-  return { scale, rect: { x: card.x + (card.w - w) / 2, y: card.y + (card.h - h) / 2, w, h }, card };
+  const rect = { x: (stage.width - w) / 2, y: (stage.height - h) / 2, w, h };
+  return { scale, rect, card: rect };
 }
 
 /**
  * The camera that shows the card filling the frame, as the recording appears before it settles
  * into the card ("full screen"): the card's height fills the stage, centred on the card.
  */
-export function fullFrameCamera(stage: { width: number; height: number }): CameraState {
-  const card = cardRect(stage);
+export function fullFrameCamera(
+  stage: { width: number; height: number },
+  card: Rect = cardRect(stage),
+): CameraState {
   return {
     zoom: Math.max(stage.width / card.w, stage.height / card.h),
     focusX: card.x + card.w / 2,

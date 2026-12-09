@@ -45,6 +45,8 @@ const NAMES: Record<string, string> = {
   'core:StepPin': 'Step pin',
   'core:Keystroke': 'Keys',
   'core:Zoom': 'Zoom',
+  'core:ChatPanel': 'Chat panel',
+  'core:ChatView': 'Chat view',
 };
 export function overlayName(o: Pick<OverlayInstance, 'component'>, metaName?: string): string {
   return NAMES[o.component] ?? metaName ?? o.component.split(':')[1] ?? o.component;
@@ -60,7 +62,10 @@ export function overlayIcon(o: Pick<OverlayInstance, 'component'>): GlyphName {
     case 'core:Blur':
       return 'hide';
     case 'core:Zoom':
+    case 'core:ChatView':
       return 'expand';
+    case 'core:ChatPanel':
+      return 'send';
     case 'core:Callout':
     case 'core:TextLabel':
     case 'core:Keystroke':

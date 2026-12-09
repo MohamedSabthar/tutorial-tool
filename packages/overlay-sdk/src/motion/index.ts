@@ -8,3 +8,4 @@ export * from './numeral';
 export { DOT_DIGITS } from './dotDigits';
 export * from './logo';
 export * from './diagram';
+export * from './chatViews';

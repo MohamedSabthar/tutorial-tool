@@ -3,7 +3,13 @@ import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { describe, expect, it, vi } from 'vitest';
 import type { RecorderEvent } from '@studio/core';
-import { OverlayRenderer, RecordingContext } from '@studio/overlay-sdk';
+import {
+  ChatLayoutContext,
+  chatLayoutAt,
+  OverlayRenderer,
+  pipSlots,
+  RecordingContext,
+} from '@studio/overlay-sdk';
 import { fitSource, Stage } from '@studio/stage';
 import {
   coreOverlays,
@@ -134,9 +140,49 @@ describe('every core overlay renders', () => {
         ),
       );
       expect(onError).not.toHaveBeenCalled();
-      if (ref !== 'core:Zoom')
+      // Cues: Zoom moves the camera, Chat view the layout (it draws only in views E and F).
+      if (ref !== 'core:Zoom' && ref !== 'core:ChatView')
         expect(host.querySelector('[data-stage-surface]')!.innerHTML.length).toBeGreaterThan(80);
       act(() => root.unmount());
     });
   }
+});
+
+describe('chat views', () => {
+  const draw = (view: 'copy' | 'systems' | 'split', ref: string, props: Record<string, unknown> = {}) => {
+    const host = document.createElement('div');
+    const root = createRoot(host);
+    const Comp = coreOverlays[ref]!.default;
+    const layout = chatLayoutAt(5, [{ view, start: 2, end: 8 }], pipSlots()[0]!);
+    act(() =>
+      root.render(
+        <Stage t={5} mode="export">
+          <ChatLayoutContext.Provider value={layout}>
+            <OverlayRenderer id="c" start={2} end={8} anchor={null}>
+              <Comp props={resolveProps(ref, props)} duration={6} />
+            </OverlayRenderer>
+          </ChatLayoutContext.Provider>
+        </Stage>,
+      ),
+    );
+    const html = host.querySelector('[data-stage-surface]')!.innerHTML;
+    act(() => root.unmount());
+    return html;
+  };
+
+  it('E shows the source card and lands the value blurred when it is secret', () => {
+    const html = draw('copy', 'core:ChatView', { view: 'copy' });
+    expect(html).toContain('Acme HR Console');
+    expect(html).toContain('blur(');
+  });
+
+  it('F shows the other system with the request and its answer', () => {
+    const html = draw('systems', 'core:ChatView', { view: 'systems' });
+    expect(html).toContain('GET /holidays?month=12');
+    expect(html).toContain('200 OK');
+  });
+
+  it('the panel follows the view: larger text in a split', () => {
+    expect(draw('split', 'core:ChatPanel')).toContain('font-size: 33.6px');
+  });
 });

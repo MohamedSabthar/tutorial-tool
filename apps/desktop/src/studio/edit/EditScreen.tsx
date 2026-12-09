@@ -490,7 +490,17 @@ function Studio({ slug, preview }: { slug: string; preview: Preview | null }) {
   function add(k: AddKind, component?: string) {
     controls.pause();
     if (k === 'label') addLabel();
-    else if (k === 'keys' || k === 'title') {
+    else if (k === 'chat' || k === 'chatview') {
+      const component = k === 'chat' ? 'core:ChatPanel' : 'core:ChatView';
+      const meta = registry[component]?.meta;
+      const n = stepNo(now());
+      addOverlay(
+        component,
+        {},
+        meta?.defaultDuration ?? 6,
+        `Add ${k === 'chat' ? 'a chat panel' : 'a chat view'}${n ? ` in step ${n}` : ''}`,
+      );
+    } else if (k === 'keys' || k === 'title') {
       setAskFor({ kind: k, text: k === 'keys' ? '⌘ S' : (title ?? '') });
       setTimeout(() => (document.getElementById('ed-ask-in') as HTMLInputElement | null)?.select(), 60);
     } else if (k === 'own' && component) {

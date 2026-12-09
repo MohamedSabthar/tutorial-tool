@@ -1912,3 +1912,12 @@
   max-width: 260px;
   opacity: 0.85;
 }
+
+/* Chat view: the six views (A–F) as a two-column choice. */
+.ed-views {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+.ed-views .ui-seg-item {
+  text-align: left;
+}

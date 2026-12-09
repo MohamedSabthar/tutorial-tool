@@ -10,6 +10,14 @@ import {
 } from '@studio/core';
 import {
   CaptionsContext,
+  ChatLayoutContext,
+  chatLayoutAt,
+  pipAt,
+  pipPlan,
+  productTransform,
+  type Attention,
+  type ChatView,
+  type ViewCue,
   DEFAULT_GROUND,
   GroundContext,
   groundColors,
@@ -139,9 +147,14 @@ export function StageHost({
   const takeInfo = useMemo(() => ({ take, src }), [take, src]);
   const moves = useMemo(() => cameraMoves(instances), [instances]);
   const colors = groundColors(ground);
-  const moved = cameraAt(t, showOverlays ? moves : [], settledCamera(settle), fit.card, STAGE);
+  const moved = cameraAt(t, showOverlays ? moves : [], settledCamera(settle, fit.card), fit.card, STAGE);
   // Hold this frame: the camera eases in from the middle (the screen centre stays put).
-  const camera = holdZoom === 1 ? moved : { ...moved, zoom: moved.zoom * holdZoom };
+  const held = holdZoom === 1 ? moved : { ...moved, zoom: moved.zoom * holdZoom };
+  // Chat views: picture in picture by default, a larger view while a Chat view cue runs. The
+  // product's place in the view is a move after the camera, so everything on it moves along.
+  const chat = useMemo(() => chatPlan(instances, fit.card), [instances, fit.card]);
+  const chatLayout = chatLayoutAt(t, showOverlays ? chat.cues : [], pipAt(t, chat.pip, fit.card), fit.card);
+  const camera = chat.cues.length ? afterLayout(held, productTransform(chatLayout.product, fit.card)) : held;
   const st = Math.min(Math.max(sourceTime(t), 0), take.duration - 0.01);
   // How fast the take runs here (0 in a freeze); a jump at a cut reads as normal speed.
   const ahead = (sourceTime(t + 0.05) - sourceTime(t)) / 0.05;
@@ -217,60 +230,70 @@ export function StageHost({
         <TakeContext.Provider value={takeInfo}>
           <RecordingContext.Provider value={recording}>
             <CaptionsContext.Provider value={captions}>
-              <CameraProvider camera={camera} source={take}>
-                {ordered.map((layer) =>
-                  layer.kind === 'recording' ? (
-                    // The recording, its shadow and the overlays placed on it move as one layer.
-                    <div key="recording" style={{ position: 'absolute', inset: 0, ...layer.style }}>
-                      <FrameShadow color={colors.shadow} />
-                      <Scene3D>
-                        <VideoPlane src={src} sourceTime={st} playing={videoPlaying ?? playing} rate={rate} />
-                      </Scene3D>
-                      <FrameBorder color={colors.line} />
-                      {(showOverlays ? onRecording : []).map(renderInstance)}
-                    </div>
-                  ) : (
-                    <ExplainerLayer
-                      key={layer.e.id}
-                      weight={1}
-                      background={colors.ground}
-                      style={layer.style}
-                    >
-                      {registry[layer.e.component] && (
-                        <OverlayRenderer
-                          key={moduleKey(registry[layer.e.component]!)}
-                          id={layer.e.id}
-                          start={layer.e.start}
-                          end={layer.e.end}
-                          onError={onOverlayError}
-                        >
-                          <SceneContext.Provider
-                            value={resolveBeats(
-                              layer.e.scene,
-                              layer.e.voice,
-                              registry[layer.e.component]!.meta?.beats ?? [],
-                            )}
+              <ChatLayoutContext.Provider value={chatLayout}>
+                <CameraProvider camera={camera} source={take}>
+                  {ordered.map((layer) =>
+                    layer.kind === 'recording' ? (
+                      // The recording, its shadow and the overlays placed on it move as one layer.
+                      <div key="recording" style={{ position: 'absolute', inset: 0, ...layer.style }}>
+                        {/* The product alone fades in some chat views (C steps it back, F hides it). */}
+                        <div style={{ position: 'absolute', inset: 0, opacity: chatLayout.productOpacity }}>
+                          <FrameShadow color={colors.shadow} />
+                          <Scene3D>
+                            <VideoPlane
+                              src={src}
+                              sourceTime={st}
+                              playing={videoPlaying ?? playing}
+                              rate={rate}
+                            />
+                          </Scene3D>
+                          <FrameBorder color={colors.line} />
+                        </div>
+                        {(showOverlays ? onRecording : []).map(renderInstance)}
+                      </div>
+                    ) : (
+                      <ExplainerLayer
+                        key={layer.e.id}
+                        weight={1}
+                        background={colors.ground}
+                        style={layer.style}
+                      >
+                        {registry[layer.e.component] && (
+                          <OverlayRenderer
+                            key={moduleKey(registry[layer.e.component]!)}
+                            id={layer.e.id}
+                            start={layer.e.start}
+                            end={layer.e.end}
+                            onError={onOverlayError}
                           >
-                            {(() => {
-                              const mod = registry[layer.e.component]!;
-                              return (
-                                <mod.default
-                                  props={withDefaults(mod, layer.e.props)}
-                                  duration={layer.e.end - layer.e.start}
-                                />
-                              );
-                            })()}
-                          </SceneContext.Provider>
-                        </OverlayRenderer>
-                      )}
-                    </ExplainerLayer>
-                  ),
-                )}
-                {/* What a transition draws over both scenes (the wipe's panel, the push's seam). */}
-                {tr && module?.Overlay && <module.Overlay u={tr.u} stage={STAGE} />}
-                {(showOverlays ? onScreen : []).map(renderInstance)}
-                {children}
-              </CameraProvider>
+                            <SceneContext.Provider
+                              value={resolveBeats(
+                                layer.e.scene,
+                                layer.e.voice,
+                                registry[layer.e.component]!.meta?.beats ?? [],
+                              )}
+                            >
+                              {(() => {
+                                const mod = registry[layer.e.component]!;
+                                return (
+                                  <mod.default
+                                    props={withDefaults(mod, layer.e.props)}
+                                    duration={layer.e.end - layer.e.start}
+                                  />
+                                );
+                              })()}
+                            </SceneContext.Provider>
+                          </OverlayRenderer>
+                        )}
+                      </ExplainerLayer>
+                    ),
+                  )}
+                  {/* What a transition draws over both scenes (the wipe's panel, the push's seam). */}
+                  {tr && module?.Overlay && <module.Overlay u={tr.u} stage={STAGE} />}
+                  {(showOverlays ? onScreen : []).map(renderInstance)}
+                  {children}
+                </CameraProvider>
+              </ChatLayoutContext.Provider>
             </CaptionsContext.Provider>
           </RecordingContext.Provider>
         </TakeContext.Provider>
@@ -283,15 +306,58 @@ export function StageHost({
  * The camera at rest while the recording settles into its card: from the card filling the frame
  * (0) to the card in place (1). `settle` is already eased; zoom goes in log space.
  */
-function settledCamera(settle: number): CameraState {
+function settledCamera(settle: number, card: Rect): CameraState {
   const rest = restCamera(STAGE);
   if (settle >= 1) return rest;
-  const full = fullFrameCamera(STAGE);
+  const full = fullFrameCamera(STAGE, card);
   const k = Math.max(0, settle);
   return {
     zoom: Math.exp(Math.log(full.zoom) * (1 - k)),
     focusX: full.focusX + (rest.focusX - full.focusX) * k,
     focusY: full.focusY + (rest.focusY - full.focusY) * k,
+  };
+}
+
+/** Overlays that point at something on the product: the chat's PiP keeps clear of them. */
+const POINTING = new Set([
+  'core:Zoom',
+  'core:Highlight',
+  'core:Box',
+  'core:Arrow',
+  'core:Callout',
+  'core:StepPin',
+  'core:ClickRipple',
+]);
+
+/** The chat view cues and where the PiP sits over time (it moves only when it would cover a target). */
+export function chatPlan(instances: HostInstance[], card: Rect) {
+  const cues: ViewCue[] = instances
+    .filter((i) => i.component === 'core:ChatView')
+    .sort((a, b) => a.start - b.start)
+    .map((i) => ({
+      view: ((i.props.view as ChatView | undefined) ?? 'split') as ChatView,
+      start: i.start,
+      end: i.end,
+    }));
+  const attention: Attention[] = instances
+    .filter((i) => POINTING.has(i.component) && i.anchor)
+    .map((i) => ({ rect: i.anchor!, start: i.start, end: i.end }));
+  return { cues, pip: pipPlan(attention, card) };
+}
+
+/**
+ * The camera followed by a move of the whole picture (scale `s` about the origin, then offset):
+ * still one camera, so the video and everything that follows the camera move together.
+ */
+export function afterLayout(cam: CameraState, l: { s: number; dx: number; dy: number }): CameraState {
+  if (l.s === 1 && l.dx === 0 && l.dy === 0) return cam;
+  const zoom = cam.zoom * l.s;
+  const cx = STAGE.width / 2;
+  const cy = STAGE.height / 2;
+  return {
+    zoom,
+    focusX: cam.focusX - (l.s * cx + l.dx - cx) / zoom,
+    focusY: cam.focusY - (l.s * cy + l.dy - cy) / zoom,
   };
 }
 

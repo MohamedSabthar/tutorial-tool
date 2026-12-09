@@ -16,7 +16,20 @@ import {
 } from './model';
 
 /** What "+ Add" can put on screen; `own` is one of your own overlays (its component in `component`). */
-export type AddKind = 'arrow' | 'box' | 'highlight' | 'callout' | 'pin' | 'zoom' | 'label' | 'keys' | 'title' | 'blur' | 'own';
+export type AddKind =
+  | 'arrow'
+  | 'box'
+  | 'highlight'
+  | 'callout'
+  | 'pin'
+  | 'zoom'
+  | 'label'
+  | 'keys'
+  | 'title'
+  | 'blur'
+  | 'chat'
+  | 'chatview'
+  | 'own';
 
 const ADD_GROUPS: { label: string; items: { k: AddKind; icon: GlyphName; name: string; hint: string }[] }[] = [
   {
@@ -44,6 +57,13 @@ const ADD_GROUPS: { label: string; items: { k: AddKind; icon: GlyphName; name: s
   {
     label: 'Hide',
     items: [{ k: 'blur', icon: 'hide', name: 'Hide', hint: 'Click a key, email or name to blur' }],
+  },
+  {
+    label: 'Chat',
+    items: [
+      { k: 'chat', icon: 'send', name: 'Chat panel', hint: 'The agent chat, small, in empty space' },
+      { k: 'chatview', icon: 'expand', name: 'Chat view', hint: 'Make the chat larger while it is the subject' },
+    ],
   },
 ];
 
@@ -348,6 +368,15 @@ function NoLine({
 }
 
 const DURATIONS = [2, 4, 6];
+/** The chat views, as the guideline's "which one when" table puts them. */
+const CHAT_VIEW_CHOICES = [
+  { value: 'split', name: 'A · Split', when: 'One answer in the chat must be read.' },
+  { value: 'swap', name: 'B · Swap', when: 'The chat is the subject for a while, over several messages.' },
+  { value: 'front', name: 'C · Front', when: "A single message needs full attention; the product doesn't matter for it." },
+  { value: 'side', name: 'D · Side by side', when: 'We test while we build, so cause and result stay on screen together.' },
+  { value: 'copy', name: 'E · Copy', when: 'A value comes from another system, like an API key. Anchor it to the field.' },
+  { value: 'systems', name: 'F · Two systems', when: 'Two systems talk to each other. Only the conversation shows.' },
+] as const;
 const ZOOMS = [1.5, 2, 3];
 
 /** "+ Add": everything that can go on screen, grouped by what it's for. */
@@ -477,6 +506,30 @@ function OverlayEditor({
               </button>
             ))}
           </div>
+        </div>
+      )}
+      {o.component === 'core:ChatView' && (
+        <div className="ed-field">
+          <span className="ed-lbl" id={`ed-ovv-${o.id}`}>
+            View
+          </span>
+          <div className="ui-seg ed-views" role="group" aria-labelledby={`ed-ovv-${o.id}`}>
+            {CHAT_VIEW_CHOICES.map((v) => (
+              <button
+                key={v.value}
+                type="button"
+                className="ui-seg-item"
+                aria-pressed={(props.view ?? 'split') === v.value}
+                title={v.when}
+                onClick={() => onEdit({ props: { ...props, view: v.value } }, `Chat view: ${v.name}`)}
+              >
+                {v.name}
+              </button>
+            ))}
+          </div>
+          <p className="ed-muted ed-s12">
+            {CHAT_VIEW_CHOICES.find((v) => v.value === (props.view ?? 'split'))?.when}
+          </p>
         </div>
       )}
       {colours.length > 0 && (

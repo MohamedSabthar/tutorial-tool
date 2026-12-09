@@ -45,6 +45,21 @@ const glyphs: Record<string, React.CSSProperties> = {
     marginTop: 24,
   },
   'core:TextLabel': { width: '40%', height: 14, background: '#FF4600', borderRadius: 4 },
+  'core:ChatPanel': {
+    width: '34%',
+    height: '44%',
+    marginLeft: '-40%',
+    marginTop: '14%',
+    borderRadius: 4,
+    background:
+      'linear-gradient(var(--ui-brand), var(--ui-brand)) 90% 20% / 60% 18% no-repeat, linear-gradient(var(--ui-f12), var(--ui-f12)) 15% 70% / 70% 14% no-repeat, var(--ui-surface)',
+  },
+  'core:ChatView': {
+    width: '76%',
+    height: '50%',
+    background:
+      'linear-gradient(var(--ui-f12), var(--ui-f12)) 0 50% / 46% 80% no-repeat, linear-gradient(var(--ui-brand), var(--ui-brand)) 100% 50% / 46% 100% no-repeat',
+  },
   // The identity's explainer patterns: flat cards and thin cobalt lines, as in the video.
   'core:ShortExplainer': {
     width: '70%',

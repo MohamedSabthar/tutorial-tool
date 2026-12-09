@@ -16,6 +16,7 @@ import {
   zoomMeta,
 } from './anchored';
 import { ClickRipple, clickRippleMeta, Cursor, cursorMeta } from './pointer';
+import { ChatPanel, chatPanelMeta, ChatView, chatViewMeta } from './chat';
 import {
   Captions,
   captionsMeta,
@@ -70,6 +71,8 @@ export const coreOverlays: Record<string, OverlayModule> = {
   'core:Skip': mod(skipMeta, Skip as OverlayModule['default']),
   'core:StepPin': mod(stepPinMeta, StepPin as OverlayModule['default']),
   'core:Cut': mod(cutMeta, Cut as OverlayModule['default']),
+  'core:ChatPanel': mod(chatPanelMeta, ChatPanel as OverlayModule['default']),
+  'core:ChatView': mod(chatViewMeta, ChatView as OverlayModule['default']),
   'core:NameCard': mod(nameCardMeta, NameCard as OverlayModule['default']),
 };
 

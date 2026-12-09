@@ -131,39 +131,36 @@ describe('camera math', () => {
   const stage = { width: 1920, height: 1080 };
   const fit = fitSource({ width: 2268, height: 1472 }, stage);
 
-  it('puts the recording card at 1690 × 883 from (115, 96), the same for every recording', () => {
-    const card = { x: 115, y: 96, w: 1690, h: 883 };
-    expect(fit.card).toEqual(card);
-    expect(fitSource({ width: 1920, height: 1080 }, stage).card).toEqual(card);
+  it('keeps the product at its earlier size: the whole recording, 44 px inside the frame', () => {
+    // 16:9: the height is the tighter side.
+    const wide = fitSource({ width: 2880, height: 1620 }, stage);
+    expect(wide.card.y).toBeCloseTo(44);
+    expect(wide.card.h).toBeCloseTo(992);
+    expect(wide.card.w).toBeCloseTo(992 * (16 / 9));
+    expect(wide.card.x + wide.card.w / 2).toBeCloseTo(960);
+    expect(RECORDING_CARD.width).toBeCloseTo(wide.card.w);
     expect(RECORDING_CARD.radius).toBe(23);
+    // 3:2-ish: also the height; ultra-wide: the width.
+    expect(fit.card.h).toBeCloseTo(992);
+    const ultra = fitSource({ width: 3440, height: 1440 }, stage);
+    expect(ultra.card.w).toBeCloseTo(1832);
   });
 
-  it('covers the card edge to edge, centred, whatever the recording shape', () => {
-    // 3:2-ish: taller than the card, so the width fills it and the top and bottom are clipped.
-    expect(fit.rect.w).toBeCloseTo(1690);
-    expect(fit.rect.x).toBeCloseTo(115);
-    expect(fit.rect.y + fit.rect.h / 2).toBeCloseTo(96 + 883 / 2);
-    expect(fit.rect.h).toBeGreaterThan(883);
-    // 16:9: also wider than tall relative to the card, so it fills the width too.
-    const wide = fitSource({ width: 1920, height: 1080 }, stage);
-    expect(wide.rect.w).toBeCloseTo(1690);
-    expect(wide.rect.h).toBeCloseTo(1690 * (1080 / 1920));
-    // Ultra-wide: the height fills it.
-    const ultra = fitSource({ width: 3440, height: 1440 }, stage);
-    expect(ultra.rect.h).toBeCloseTo(883);
-    expect(ultra.rect.x + ultra.rect.w / 2).toBeCloseTo(960);
+  it('crops nothing: the card is the whole recording', () => {
+    expect(fit.rect).toEqual(fit.card);
     expect(sourceToStage({ x: 0, y: 0, w: 2268, h: 1472 }, fit)).toEqual(fit.rect);
   });
 
   it('starts full screen: the card fills the frame before it settles', () => {
-    const full = fullFrameCamera(stage);
-    expect(full.zoom).toBeCloseTo(1080 / 883);
-    const top = project({ x: 115, y: 96 }, full, stage);
-    const bottom = project({ x: 115 + 1690, y: 96 + 883 }, full, stage);
+    const card = fitSource({ width: 2880, height: 1620 }, stage).card;
+    const full = fullFrameCamera(stage, card);
+    expect(full.zoom).toBeCloseTo(1080 / 992);
+    const top = project({ x: card.x, y: card.y }, full, stage);
+    const bottom = project({ x: card.x + card.w, y: card.y + card.h }, full, stage);
     expect(top.y).toBeCloseTo(0);
     expect(bottom.y).toBeCloseTo(1080);
-    expect(top.x).toBeLessThan(0);
-    expect(bottom.x).toBeGreaterThan(1920);
+    expect(top.x).toBeCloseTo(0);
+    expect(bottom.x).toBeCloseTo(1920);
   });
 
   it('projects the focus point to the stage centre at any zoom', () => {

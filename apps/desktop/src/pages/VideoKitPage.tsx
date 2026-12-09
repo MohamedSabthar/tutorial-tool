@@ -1,8 +1,17 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { coreScenes, coreTransitions, DEFAULT_MORPH_TARGET, transitionLooks } from '@studio/scenes-core';
-import { RECORDING_CARD, StageTimeProvider } from '@studio/stage';
+import { CameraProvider, RECORDING_CARD, restCamera, StageTimeProvider } from '@studio/stage';
+import { coreOverlays } from '@studio/overlays-core';
+import { afterLayout } from '../studio/StageHost';
 import {
+  ChatLayoutContext,
+  chatLayoutAt,
   fitTitle,
+  pipAt,
+  pipPlan,
+  pipSlots,
+  productTransform,
+  type ChatView,
   GroundContext,
   groundColors,
   OverlayContext,
@@ -86,6 +95,8 @@ export function VideoKitPage() {
 
       <Transitions ground={ground} t={t} />
 
+      <ChatViews ground={ground} t={t} />
+
       <TitleTester ground={ground} t={t} />
     </Page>
   );
@@ -131,6 +142,136 @@ const CARD_TILES: SceneTile[] = [
   },
   { id: 'core:Outro', props: {}, tokens: ['4.4 s', 'last part only', 'nothing after it'] },
 ];
+
+/** The chat views on the sample recording (step 14.8): a cue from 1.5 s to 6.5 s of an 8 s loop. */
+const VIEW_TILES: { view: ChatView | null; name: string; tokens: string[] }[] = [
+  { view: null, name: 'Picture in picture', tokens: ['default', 'MOVE 18 f', 'moves only when covered'] },
+  { view: 'split', name: 'A · Expand to split', tokens: ['grow 0.9 s MOVE', '50 / 50', 'reply 1.75 cqw'] },
+  {
+    view: 'swap',
+    name: 'B · Swap places',
+    tokens: ['swap 0.9 s MOVE', 'reply 2.5 cqw', 'product stays live'],
+  },
+  { view: 'front', name: 'C · Bring to front', tokens: ['front 0.8 s', 'product 22%', 'reply 2.6 cqw'] },
+  { view: 'side', name: 'D · Side by side', tokens: ['fixed split 60 / 40', 'reply 1.85 cqw'] },
+  {
+    view: 'copy',
+    name: 'E · Copy from source',
+    tokens: ['travel 1 s MOVE', 'product 70%', 'blurred on landing'],
+  },
+  { view: 'systems', name: 'F · Two systems', tokens: ['request 0.45 s', 'reply 1.9 cqw', 'no product UI'] },
+];
+
+function ChatViews({ ground, t }: { ground: Ground; t: number }) {
+  const [at, setAt] = useState('');
+  const c = groundColors(ground);
+  const local = at === '' ? t % 8 : Number(at);
+  const card = {
+    x: RECORDING_CARD.x,
+    y: RECORDING_CARD.y,
+    w: RECORDING_CARD.width,
+    h: RECORDING_CARD.height,
+  };
+  // PiP: a highlight lands under the chat at 4 s, so it glides to the next free corner first.
+  const slot = pipSlots(card)[0]!;
+  const target = { x: slot.x + 60, y: slot.y + 120, w: 260, h: 64 };
+  const plan = pipPlan([{ rect: target, start: 4, end: 7 }], card);
+  // E's field: on the product's right, where the value lands.
+  const field = { x: card.x + card.w - 520, y: card.y + 300, w: 420, h: 60 };
+  const Panel_ = coreOverlays['core:ChatPanel']!.default;
+  const View = coreOverlays['core:ChatView']!.default;
+  return (
+    <Panel title="Chat views">
+      <Field label="Hold at second" hint="0 to 8. Empty plays each view on a loop.">
+        {(id) => (
+          <Input
+            id={id}
+            type="number"
+            min={0}
+            max={8}
+            step={0.1}
+            value={at}
+            style={{ maxWidth: 140 }}
+            onChange={(e) => setAt(e.target.value)}
+          />
+        )}
+      </Field>
+      <TileGrid>
+        {VIEW_TILES.map((tile) => {
+          const cues = tile.view ? [{ view: tile.view, start: 1.5, end: 6.5 }] : [];
+          const layout = chatLayoutAt(local, cues, pipAt(local, plan, card), card);
+          const l = productTransform(layout.product, card);
+          const camera = afterLayout(restCamera(VIDEO_FRAME), l);
+          const time = { t: local, fps: 30, width: 1920, height: 1080, mode: 'preview' as const };
+          return (
+            <Tile key={tile.name} ground={ground} name={tile.name} tokens={tile.tokens}>
+              <StageTimeProvider value={time}>
+                <GroundContext.Provider value={ground}>
+                  <ChatLayoutContext.Provider value={layout}>
+                    <CameraProvider camera={camera} source={{ width: 16, height: 9 }}>
+                      <div
+                        style={{
+                          position: 'absolute',
+                          inset: 0,
+                          transformOrigin: '0 0',
+                          transform: `translate(${l.dx}px, ${l.dy}px) scale(${l.s})`,
+                          opacity: layout.productOpacity,
+                        }}
+                      >
+                        <SampleRecording ground={ground} />
+                        {!tile.view && local >= 4 && local <= 7 && (
+                          <div
+                            style={{
+                              position: 'absolute',
+                              left: target.x,
+                              top: target.y,
+                              width: target.w,
+                              height: target.h,
+                              border: `3px solid ${c.accent}`,
+                              borderRadius: 12,
+                            }}
+                          />
+                        )}
+                      </div>
+                      <OverlayContext.Provider value={{ id: 'kit-chat', start: 0, end: 8, anchor: null }}>
+                        <Panel_
+                          props={
+                            coreOverlays['core:ChatPanel']!.meta.props!.parse({}) as Record<string, unknown>
+                          }
+                          duration={8}
+                        />
+                      </OverlayContext.Provider>
+                      {tile.view && (
+                        <OverlayContext.Provider
+                          value={{
+                            id: 'kit-view',
+                            start: 1.5,
+                            end: 6.5,
+                            anchor: tile.view === 'copy' ? field : null,
+                          }}
+                        >
+                          <View
+                            props={
+                              coreOverlays['core:ChatView']!.meta.props!.parse({ view: tile.view }) as Record<
+                                string,
+                                unknown
+                              >
+                            }
+                            duration={5}
+                          />
+                        </OverlayContext.Provider>
+                      )}
+                    </CameraProvider>
+                  </ChatLayoutContext.Provider>
+                </GroundContext.Provider>
+              </StageTimeProvider>
+            </Tile>
+          );
+        })}
+      </TileGrid>
+    </Panel>
+  );
+}
 
 /** Each transition from a sample explainer into a sample recording, as in the kit's tiles (step 14.6). */
 function Transitions({ ground, t }: { ground: Ground; t: number }) {
