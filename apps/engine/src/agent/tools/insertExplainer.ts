@@ -9,7 +9,7 @@ export function explainerTools(ctx: ToolContext) {
   return [
     tool(
       'insert_explainer',
-      'Insert an animated explainer scene at output time `at` (seconds of the final video; a step boundary reads best). Splits the recording there, adds a placeholder with FreezeMorph transitions, and returns what to do next: write a storyboard for the user to approve before building it. Use it when the user asks to explain a concept, or for explainers proposed in the plan.',
+      'Insert an animated explainer scene at output time `at` (seconds of the final video; a step boundary reads best). Splits the recording there, adds a placeholder with transitions in and out, and returns what to do next: write a storyboard for the user to approve before building it. Use it when the user asks to explain a concept, or for explainers proposed in the plan.',
       { at: z.number().min(0), brief: z.string().min(3).max(400) },
       async ({ at, brief }) => {
         try {

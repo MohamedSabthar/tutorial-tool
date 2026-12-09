@@ -3,11 +3,10 @@ import {
   buildTimeMap,
   CARD_LENGTH,
   withCards,
+  withTransitionsAround,
   editPiece as editPieceOn,
   editRange as editRangeOn,
   insertExplainerScene,
-  outputRemapper,
-  remapOutputItems,
   removeExplainerScene,
   segmentDuration,
   voiceSpans,
@@ -208,24 +207,7 @@ function insertWithMorphs(t: Timeline, at: number, component: string): Timeline 
     duration: CARD_LENGTH[component] ?? 'auto',
     estimatedDuration: CARD_LENGTH[component] ?? 6,
   });
-  const i = next.scenes.findIndex((s) => s.id === sceneId);
-  const before = next.scenes[i - 1];
-  const after = next.scenes[i + 1];
-  const morph = (a: string, b: string) => ({
-    id: `tr-${a}-${b}`,
-    between: [a, b] as [string, string],
-    component: 'core:FreezeMorph',
-    duration: 1,
-  });
-  const withTransitions = {
-    ...next,
-    transitions: [
-      ...next.transitions,
-      ...(before?.kind === 'recording' ? [morph(before.id, sceneId)] : []),
-      ...(after?.kind === 'recording' ? [morph(sceneId, after.id)] : []),
-    ],
-  };
-  return remapOutputItems(withTransitions, outputRemapper(next, withTransitions));
+  return withTransitionsAround(next, sceneId);
 }
 
 /**

@@ -858,7 +858,8 @@ function Studio({ slug, preview }: { slug: string; preview: Preview | null }) {
           const prev = timeline.scenes[i]!;
           const span = resolved.tm.scenes.find((x) => x.sceneId === sc.id);
           const tr = timeline.transitions.find((x) => x.between[0] === prev.id && x.between[1] === sc.id);
-          return span
+          // Never a transition between two recording steps (an old one still shows, to remove).
+          return span && (tr || prev.kind !== 'recording' || sc.kind !== 'recording')
             ? [
                 {
                   between: [prev.id, sc.id] as [string, string],

@@ -88,6 +88,13 @@ export const RecordingScene = z.object({
   segments: z.array(Segment).min(1),
 });
 
+/** Earlier transitions and the identity's nearest one (see transitions.ts). */
+const REPLACED_TRANSITIONS: Record<string, string> = {
+  'core:Crossfade': 'core:RiseUp',
+  'core:ZoomThrough': 'core:Push',
+  'core:FreezeMorph': 'core:MatchCut',
+};
+
 /** Built-in scenes that were replaced by a look with the same props: old timelines open with it. */
 export const REPLACED_SCENES: Record<string, string> = {
   'core:DiagramFlow': 'core:BlueprintFlow',
@@ -118,7 +125,7 @@ export type ExplainerScene = z.infer<typeof ExplainerScene>;
 export const Transition = z.object({
   id: Id,
   between: z.tuple([Id, Id]),
-  component: ComponentRef,
+  component: ComponentRef.transform((c) => REPLACED_TRANSITIONS[c] ?? c),
   duration: z.number().positive(),
 });
 export type Transition = z.infer<typeof Transition>;

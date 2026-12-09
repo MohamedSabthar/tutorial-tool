@@ -1,3 +1,4 @@
+import { transitionLooks } from '@studio/scenes-core';
 import {
   useEffect,
   useMemo,
@@ -915,12 +916,7 @@ function CaptionCue({
   );
 }
 
-const TRANSITIONS = [
-  ['core:FreezeMorph', 'FreezeMorph', 1],
-  ['core:Crossfade', 'Crossfade', 0.6],
-  ['core:Push', 'Push', 0.7],
-  ['core:ZoomThrough', 'ZoomThrough', 0.8],
-] as const;
+const TRANSITIONS = transitionLooks.map((t) => [t.id, t.name, t.duration] as const);
 
 /** A scene boundary on the Scenes lane: "+" to add a transition, a diamond to change or remove it. */
 function TransitionControl({
@@ -935,8 +931,8 @@ function TransitionControl({
   onChange: (v: { component: string; duration: number } | null) => void;
 }) {
   const [open, setOpen] = useState(false);
-  const [component, setComponent] = useState(transition?.component ?? 'core:FreezeMorph');
-  const [duration, setDuration] = useState(transition?.duration ?? 1);
+  const [component, setComponent] = useState(transition?.component ?? 'core:Push');
+  const [duration, setDuration] = useState(transition?.duration ?? 0.85);
   const name = transition?.component.split(':')[1];
   return (
     <span style={{ position: 'absolute', left, top, zIndex: 3 }}>

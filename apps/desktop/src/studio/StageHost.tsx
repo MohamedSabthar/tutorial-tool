@@ -174,7 +174,7 @@ export function StageHost({
     | { kind: 'recording'; style: CSSProperties }
     | { kind: 'explainer'; e: NonNullable<typeof layers>['explainers'][number]; style: CSSProperties };
   const tr = layers?.transition ?? null;
-  const module = tr ? (coreTransitions[tr.component] ?? coreTransitions['core:Crossfade']!) : null;
+  const module = tr ? (coreTransitions[tr.component] ?? coreTransitions['core:Push']!) : null;
   const explainerOf = (id: string) => layers?.explainers.find((e) => e.id === id);
   let frame: TransitionFrame | null = null;
   if (tr && module) {
@@ -266,6 +266,8 @@ export function StageHost({
                     </ExplainerLayer>
                   ),
                 )}
+                {/* What a transition draws over both scenes (the wipe's panel, the push's seam). */}
+                {tr && module?.Overlay && <module.Overlay u={tr.u} stage={STAGE} />}
                 {(showOverlays ? onScreen : []).map(renderInstance)}
                 {children}
               </CameraProvider>

@@ -21,6 +21,7 @@ export * from './captions';
 export * from './runs';
 export * from './scenes';
 export * from './cards';
+export * from './transitions';
 export * from './beats';
 export * from './explainers';
 export * from './export';

@@ -18,7 +18,7 @@ interface Deps {
   store: ProjectStore;
   timelines: TimelineStore;
   catalog(slug: string): Promise<Catalog>;
-  /** Inserts an explainer scene at output time `at` (with FreezeMorph in and out); returns its id. */
+  /** Inserts an explainer scene at output time `at` (with transitions in and out); returns its id. */
   insertScene(slug: string, at: number, component: string, props: Record<string, unknown>): Promise<string>;
   removeScene(slug: string, sceneId: string): Promise<void>;
   /**
@@ -113,7 +113,7 @@ export class Explainers {
   async storyboardInstruction(slug: string, job: ExplainerJob): Promise<string> {
     const { designed, where } = await this.approach(slug);
     return [
-      `[Explainer · storyboard] Make an explainer scene for: "${job.brief}".${await this.where(slug, job.sceneId)} A placeholder is in the timeline, with FreezeMorph transitions in and out.`,
+      `[Explainer · storyboard] Make an explainer scene for: "${job.brief}".${await this.where(slug, job.sceneId)} A placeholder is in the timeline, with transitions in and out.`,
       job.feedback ? `The user asked for these changes to the last storyboard:\n\n${job.feedback}` : '',
       [
         'Follow the explainer-authoring skill. Storyboard first, nothing detailed yet:',
@@ -143,7 +143,7 @@ export class Explainers {
           : `1. set_explainer with the final component, props, narration (the storyboard's lines, as edited) and beats. Write scenes/<Name>.tsx only if no built-in or library scene can show it.`,
         `2. check_scene({"sceneId": "${job.sceneId}"}) until it passes and each beat's frame matches the storyboard.`,
         `3. generate_voiceover({"stepIds": ["${job.sceneId}"]}), then check_scene again (the beats now follow the voice). If the voice-over can't be generated (no voice chosen in the brief, or no ElevenLabs key), skip it: the beats follow the narration text until it is voiced. Say so in the summary.`,
-        `Keep the FreezeMorph transitions. Finish with explainer_done({"sceneId": "${job.sceneId}", "summary": "<one or two sentences>"}).`,
+        `Keep the transitions. Finish with explainer_done({"sceneId": "${job.sceneId}", "summary": "<one or two sentences>"}).`,
       ].join('\n'),
     ].join('\n\n');
   }

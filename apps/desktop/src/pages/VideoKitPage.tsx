@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { coreScenes } from '@studio/scenes-core';
-import { StageTimeProvider } from '@studio/stage';
+import { coreScenes, coreTransitions, DEFAULT_MORPH_TARGET, transitionLooks } from '@studio/scenes-core';
+import { RECORDING_CARD, StageTimeProvider } from '@studio/stage';
 import {
   fitTitle,
   GroundContext,
@@ -81,6 +81,8 @@ export function VideoKitPage() {
 
       <Cards ground={ground} t={t} />
 
+      <Transitions ground={ground} t={t} />
+
       <TitleTester ground={ground} t={t} />
     </Page>
   );
@@ -126,6 +128,158 @@ const CARD_TILES: { id: string; props: Record<string, unknown>; tokens: string[]
   },
   { id: 'core:Outro', props: {}, tokens: ['4.4 s', 'last part only', 'nothing after it'] },
 ];
+
+/** Each transition from a sample explainer into a sample recording, as in the kit's tiles (step 14.6). */
+function Transitions({ ground, t }: { ground: Ground; t: number }) {
+  const [at, setAt] = useState('');
+  const c = groundColors(ground);
+  const stage = { width: VIDEO_FRAME.width, height: VIDEO_FRAME.height };
+  return (
+    <Panel title="Transitions">
+      <Field label="Hold at progress" hint="0 to 1 through each transition. Empty plays them on a loop.">
+        {(id) => (
+          <Input
+            id={id}
+            type="number"
+            min={0}
+            max={1}
+            step={0.05}
+            value={at}
+            style={{ maxWidth: 140 }}
+            onChange={(e) => setAt(e.target.value)}
+          />
+        )}
+      </Field>
+      <TileGrid>
+        {transitionLooks.map((look) => {
+          const mod = coreTransitions[look.id]!;
+          // 1 s of the explainer, the transition, then 1.4 s of the recording.
+          const loop = (t % (look.duration + 2.4)) - 1;
+          const u =
+            at === '' ? Math.min(1, Math.max(0, loop / look.duration)) : Math.min(1, Math.max(0, Number(at)));
+          const f = mod.frame(u, {
+            from: 'explainer',
+            to: 'recording',
+            target: DEFAULT_MORPH_TARGET(stage),
+            stage,
+          });
+          const explainer = (
+            <div key="x" style={{ position: 'absolute', inset: 0, background: c.ground, ...f.from }}>
+              <SampleExplainer ground={ground} />
+            </div>
+          );
+          const recording = (
+            <div key="r" style={{ position: 'absolute', inset: 0, ...f.to }}>
+              <SampleRecording ground={ground} />
+            </div>
+          );
+          return (
+            <Tile
+              key={look.id}
+              ground={ground}
+              name={look.name}
+              note={look.hint}
+              tokens={[`${look.duration} s`, ...(mod.meta.freezes ? ['holds the frame'] : [])]}
+            >
+              {f.top === 'to' ? [explainer, recording] : [recording, explainer]}
+              {u > 0 && u < 1 && mod.Overlay && <mod.Overlay u={u} stage={stage} />}
+            </Tile>
+          );
+        })}
+      </TileGrid>
+    </Panel>
+  );
+}
+
+/** The kit's sample explainer: a headline and three boxes on the margin. */
+function SampleExplainer({ ground }: { ground: Ground }) {
+  const c = groundColors(ground);
+  const box: CSSProperties = {
+    width: 330,
+    padding: layout.pad,
+    borderRadius: 23,
+    background: c.card,
+    border: `2px solid ${c.line}`,
+    fontSize: 38,
+    fontWeight: 600,
+  };
+  return (
+    <div style={{ position: 'absolute', left: layout.margin, top: 300, color: c.ink }}>
+      <div style={{ fontSize: 104, fontWeight: 600, letterSpacing: videoTheme.tracking.title }}>
+        One API, four tools
+      </div>
+      <div style={{ display: 'flex', gap: 96, marginTop: 96 }}>
+        <div style={{ ...box, borderColor: c.accent }}>hrAgent</div>
+        <div style={box}>HR API</div>
+        <div style={box}>Tools</div>
+      </div>
+    </div>
+  );
+}
+
+/** A stand-in recording on its card: a window bar, a sidebar and a canvas. */
+function SampleRecording({ ground }: { ground: Ground }) {
+  const c = groundColors(ground);
+  const r = RECORDING_CARD;
+  // The product UI is light on either ground.
+  const ui = groundColors('mist');
+  return (
+    <div
+      style={{
+        position: 'absolute',
+        left: r.x,
+        top: r.y,
+        width: r.width,
+        height: r.height,
+        borderRadius: 23,
+        overflow: 'hidden',
+        border: `2px solid ${c.line}`,
+        boxShadow: `0 27px 77px ${c.shadow}`,
+        background: ui.card,
+        display: 'grid',
+        gridTemplateRows: '64px 1fr',
+        gridTemplateColumns: '360px 1fr',
+        fontSize: 30,
+        color: ui.ink,
+      }}
+    >
+      <div
+        style={{
+          gridColumn: '1 / 3',
+          background: ui.soft,
+          borderBottom: `2px solid ${ui.line}`,
+          padding: '14px 28px',
+          fontWeight: 600,
+        }}
+      >
+        Agent Builder
+      </div>
+      <div style={{ background: ui.ground, borderRight: `2px solid ${ui.line}`, padding: 28, lineHeight: 2 }}>
+        Agents
+        <br />
+        Connections
+        <br />
+        Functions
+      </div>
+      <div style={{ position: 'relative' }}>
+        <div
+          style={{
+            position: 'absolute',
+            left: 420,
+            top: 300,
+            width: 400,
+            padding: 28,
+            borderRadius: 16,
+            border: `2px solid ${ui.accent}`,
+            fontWeight: 600,
+          }}
+        >
+          AI Agent · hrAgent
+        </div>
+      </div>
+    </div>
+  );
+}
 
 function Cards({ ground, t }: { ground: Ground; t: number }) {
   // Empty: every card loops at its own length. A number holds every card at that second.

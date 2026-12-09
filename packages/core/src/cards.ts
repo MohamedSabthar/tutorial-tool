@@ -1,6 +1,7 @@
 import { buildTimeMap } from './timemap';
 import { insertExplainerScene, removeExplainerScene } from './scenes';
 import type { Timeline } from './schemas';
+import { withTransitionsAround } from './transitions';
 
 /**
  * Openers and closers (demo-video identity): the intro, the part title and So far open a video;
@@ -58,8 +59,9 @@ const scene = (component: string, props: Record<string, unknown>) => ({
 
 /**
  * Puts the opening and closing cards in: earlier ones go first (so this can run again), then the
- * intro, part title and So far at the start and the end card or outro at the end. Everything
- * after an inserted card moves later by its length (voice-over, captions, overlays).
+ * intro, part title and So far at the start and the end card or outro at the end, with the brand
+ * wipe into the recording and a rise into the closing card. Everything after an inserted card
+ * moves later by its length (voice-over, captions, overlays).
  */
 export function withCards(tl: Timeline, plan: CardPlan): Timeline {
   let next = tl;
@@ -77,7 +79,18 @@ export function withCards(tl: Timeline, plan: CardPlan): Timeline {
     : plan.outro
       ? scene(CARD_SCENE.outro, {})
       : null;
-  if (closing) next = insertExplainerScene(next, buildTimeMap(next).duration, closing).timeline;
+  let closingId: string | null = null;
+  if (closing) {
+    const r = insertExplainerScene(next, buildTimeMap(next).duration, closing);
+    next = r.timeline;
+    closingId = r.sceneId;
+  }
+  // The brand wipe out of the opening into the part; a calm rise into the closing card.
+  const lastOpener = [...next.scenes]
+    .reverse()
+    .find((s) => s.kind === 'explainer' && OPENER_CLOSER.has(s.component) && s.id !== closingId);
+  if (lastOpener) next = withTransitionsAround(next, lastOpener.id);
+  if (closingId) next = withTransitionsAround(next, closingId);
   return next;
 }
 

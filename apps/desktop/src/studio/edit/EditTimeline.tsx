@@ -1,3 +1,4 @@
+import { transitionLooks } from '@studio/scenes-core';
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import type { OverlayInstance, Segment, VoiceLine } from '@studio/core';
 import { Button, Glyph, Menu, MenuItem, MenuLabel, MenuSeparator, Popover, type GlyphName } from '@studio/ui';
@@ -855,13 +856,8 @@ export function EditTimeline({
   );
 }
 
-/** The transitions between scenes, in plain names, with their usual length. */
-const TRANSITIONS = [
-  { id: 'core:Crossfade', name: 'Crossfade', hint: 'One scene fades into the next', duration: 0.6 },
-  { id: 'core:Push', name: 'Push', hint: 'The next scene slides the last one away', duration: 0.7 },
-  { id: 'core:ZoomThrough', name: 'Zoom through', hint: 'Zooms into the next scene', duration: 0.8 },
-  { id: 'core:FreezeMorph', name: 'Freeze morph', hint: 'The last frame freezes and turns into the next', duration: 1 },
-] as const;
+/** The transitions between scenes, in plain names, with when to use each and their length. */
+const TRANSITIONS = transitionLooks;
 
 /** A transition's look and length, with Apply and Remove. */
 function TransitionForm({
@@ -871,8 +867,8 @@ function TransitionForm({
   value: { component: string; duration: number } | null;
   onApply: (v: { component: string; duration: number } | null) => void;
 }) {
-  const [component, setComponent] = useState(value?.component ?? 'core:Crossfade');
-  const [length, setLength] = useState(String(value?.duration ?? 0.6));
+  const [component, setComponent] = useState(value?.component ?? 'core:Push');
+  const [length, setLength] = useState(String(value?.duration ?? 0.85));
   const n = Number(length);
   const ok = Number.isFinite(n) && n >= 0.2 && n <= 3;
   return (

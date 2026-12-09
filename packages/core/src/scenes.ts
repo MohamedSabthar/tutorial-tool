@@ -168,7 +168,9 @@ export function removeExplainerScene(tl: Timeline, sceneId: string): Timeline {
     captions: tl.captions.filter((c) => !inside(c.start)),
     voice: tl.voice.filter((v) => v.owner !== sceneId),
   };
-  return shiftAfter(kept, span.end, -len);
+  // Its transitions overlapped the neighbours, so the video loses less than the scene's length.
+  const lost = tm.duration - buildTimeMap(kept).duration;
+  return shiftAfter(kept, span.end, -Math.min(len, Math.max(0, lost)));
 }
 
 /**

@@ -318,6 +318,9 @@ describe('captions', () => {
 
 import {
   CARD_LENGTH,
+  TRANSITION_LENGTH,
+  pickTransition,
+  withTransitionsAround,
   refreshCards,
   withCards,
   insertExplainerScene,
@@ -370,16 +373,22 @@ describe('explainer scenes in the timeline', () => {
     const tl = withCards(base(), plan);
     const kinds = tl.scenes.map((sc) => (sc.kind === 'explainer' ? sc.component : sc.kind));
     expect(kinds).toEqual(['core:Intro', 'core:PartTitle', 'core:SoFar', 'recording', 'core:EndCard']);
-    const lead = CARD_LENGTH['core:Intro']! + CARD_LENGTH['core:PartTitle']! + CARD_LENGTH['core:SoFar']!;
-    expect(tmFor(tl).duration).toBeCloseTo(30 + lead + CARD_LENGTH['core:EndCard']!, 3);
-    // Everything on the recording moved later by the opening cards.
+    // The brand wipe into the recording and the rise into the end card overlap their scenes.
+    expect(tl.transitions.map((t) => t.component)).toEqual(['core:BrandWipe', 'core:RiseUp']);
+    const wipe = TRANSITION_LENGTH['core:BrandWipe']!;
+    const rise = TRANSITION_LENGTH['core:RiseUp']!;
+    const lead =
+      CARD_LENGTH['core:Intro']! + CARD_LENGTH['core:PartTitle']! + CARD_LENGTH['core:SoFar']! - wipe;
+    expect(tmFor(tl).duration).toBeCloseTo(30 + lead + CARD_LENGTH['core:EndCard']! - rise, 3);
+    // Everything on the recording moved with it.
     expect(tl.overlays.find((o) => o.id === 'late')!.start).toBeCloseTo(12 + lead, 3);
     expect(tl.captions[0]!.start).toBeCloseTo(15 + lead, 3);
-    // Running it again replaces the cards; the last part ends on the outro.
+    // Running it again replaces the cards and their transitions; the last part ends on the outro.
     const again = withCards(tl, { partTitle: plan.partTitle, outro: true });
     const kinds2 = again.scenes.map((sc) => (sc.kind === 'explainer' ? sc.component : sc.kind));
     expect(kinds2).toEqual(['core:Intro', 'core:PartTitle', 'recording', 'core:Outro']);
-    expect(again.overlays.find((o) => o.id === 'late')!.start).toBeCloseTo(12 + 4.2 + 6.5, 3);
+    expect(again.transitions).toHaveLength(2);
+    expect(again.overlays.find((o) => o.id === 'late')!.start).toBeCloseTo(12 + 4.2 + 6.5 - wipe, 3);
     // A series change updates the cards' words in place.
     const renamed = refreshCards(again, {
       ...plan,
@@ -391,6 +400,38 @@ describe('explainer scenes in the timeline', () => {
     expect(
       refreshCards(renamed, { ...plan, partTitle: { ...plan.partTitle, title: 'Memory' }, outro: true }),
     ).toBe(renamed);
+  });
+
+  it('picks transitions by job: wipe into a part, rise after a section card, push otherwise, none between recordings', () => {
+    const rec = base().scenes[0]!;
+    const card = (component: string) => ({ ...explainer, id: 'x', component });
+    expect(pickTransition(rec, rec)).toBeNull();
+    expect(pickTransition(card('core:Intro'), card('core:PartTitle'))).toBeNull();
+    expect(pickTransition(card('core:PartTitle'), rec)).toBe('core:BrandWipe');
+    expect(pickTransition(card('core:SectionCard'), rec)).toBe('core:RiseUp');
+    expect(pickTransition(rec, card('core:EndCard'))).toBe('core:RiseUp');
+    expect(pickTransition(rec, explainer as never)).toBe('core:Push');
+    // Around an inserted explainer: a push in and out, and later items move by what the overlap took.
+    const { timeline: ins, sceneId } = insertExplainerScene(base(), 9, explainer);
+    const tl = withTransitionsAround(ins, sceneId);
+    expect(tl.transitions.map((t) => [t.component, t.duration])).toEqual([
+      ['core:Push', 0.85],
+      ['core:Push', 0.85],
+    ]);
+    expect(tmFor(tl).duration).toBeCloseTo(35 - 1.7, 3);
+    expect(tl.overlays.find((o) => o.id === 'late')!.start).toBeCloseTo(
+      ins.overlays.find((o) => o.id === 'late')!.start - 1.7,
+      3,
+    );
+    // Old transition ids open as their nearest new one.
+    const old = parseTimeline({
+      ...base(),
+      scenes: ins.scenes,
+      transitions: [
+        { id: 't', between: [ins.scenes[0]!.id, sceneId], component: 'core:FreezeMorph', duration: 1 },
+      ],
+    });
+    expect(old.transitions[0]!.component).toBe('core:MatchCut');
   });
 
   it('splits the recording at the insert point and moves later items with their content', () => {

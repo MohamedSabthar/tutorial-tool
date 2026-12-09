@@ -29,6 +29,7 @@ import {
   CARD_LENGTH,
   refreshCards as refreshCardProps,
   withCards,
+  withTransitionsAround,
   outputRemapper,
   remapOutputItems,
   removeExplainerScene,
@@ -365,7 +366,7 @@ export async function startEngine(opts: EngineOptions): Promise<Engine> {
       .map((k) => ({ op: 'replace' as const, path: `/${k}`, value: next[k] }));
     return timelines.patch(slug, patch, { author, label });
   };
-  /** Inserts an explainer (FreezeMorph in and out next to the recording); returns the new state and its id. */
+  /** Inserts an explainer (with the default transitions next to the recording); returns the new state and its id. */
   const insertScene = async (
     slug: string,
     at: number,
@@ -387,27 +388,8 @@ export async function startEngine(opts: EngineOptions): Promise<Engine> {
         estimatedDuration: duration ?? CARD_LENGTH[component] ?? 6,
       });
       sceneId = inserted.sceneId;
-      const next = inserted.timeline;
-      if (!transitions) return next;
-      const i = next.scenes.findIndex((s) => s.id === sceneId);
-      const before = next.scenes[i - 1];
-      const after = next.scenes[i + 1];
-      const morph = (a: string, b: string) => ({
-        id: `tr-${a}-${b}`,
-        between: [a, b] as [string, string],
-        component: 'core:FreezeMorph',
-        duration: 1,
-      });
-      const withTransitions = {
-        ...next,
-        transitions: [
-          ...next.transitions,
-          ...(before?.kind === 'recording' ? [morph(before.id, sceneId)] : []),
-          ...(after?.kind === 'recording' ? [morph(sceneId, after.id)] : []),
-        ],
-      };
-      // Transitions overlap the scenes: move later items by what the video actually gained.
-      return remapOutputItems(withTransitions, outputRemapper(next, withTransitions));
+      // The identity's transition for each side, by its job (core pickTransition).
+      return transitions ? withTransitionsAround(inserted.timeline, sceneId) : inserted.timeline;
     });
     return { state, sceneId };
   };
