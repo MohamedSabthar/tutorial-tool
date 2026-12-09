@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import {
+  boxColors,
   cameraAt,
   DiagramLine,
   DiagramLines,
@@ -8,13 +9,15 @@ import {
   MotionText,
   segment,
   videoTheme,
+  type GroundColors,
   type OverlayMeta,
   type OverlayProps,
 } from '@studio/overlay-sdk';
 import { AREA, Frame, spread, streamed, typed, useExplainer } from './kit';
 
-const card = (bg: string, line: string) =>
-  ({ background: bg, border: `2px solid ${line}`, borderRadius: 19, boxSizing: 'border-box' }) as const;
+/** A card; a lit one is the chat-bubble blue (solid Cobalt, white text). */
+const card = (colors: GroundColors, lit: boolean) =>
+  ({ ...boxColors(colors, lit), borderRadius: 19, boxSizing: 'border-box' }) as const;
 
 /** In over 0.55 s (rise 10 px), from `at`. */
 const arrive = (t: number, at: number) => segment(t, at, 0.55, ease.enter);
@@ -80,7 +83,7 @@ export function ChatMemory({ props }: OverlayProps<ChatMemoryProps>) {
           top: panel.y,
           width: panel.w,
           height: panel.h,
-          ...card(colors.card, colors.line),
+          ...card(colors, false),
           padding: 48,
           display: 'flex',
           flexDirection: 'column',
@@ -226,7 +229,7 @@ export function ApiToTools({ props }: OverlayProps<ApiToToolsProps>) {
                     top: ys[i],
                     width: colW,
                     height: rowH,
-                    ...card(lit > 0.5 ? colors.soft : colors.card, lit > 0.5 ? colors.accent : colors.line),
+                    ...card(colors, lit > 0.5),
                     padding: `0 ${layout.pad + 6}px`,
                     display: 'flex',
                     alignItems: 'center',
@@ -291,7 +294,7 @@ export function BeforeAfter({ props }: OverlayProps<BeforeAfterProps>) {
           top: r.y,
           width: r.w,
           height: r.h,
-          ...card(lit ? colors.soft : colors.card, lit ? colors.accent : colors.line),
+          ...card(colors, lit),
           padding: 40,
           display: 'flex',
           alignItems: 'center',
@@ -404,7 +407,7 @@ export function TableRows({ props }: OverlayProps<TableRowsProps>) {
                 height: rowH,
                 marginTop: 12,
                 padding: `0 ${layout.pad + 8}px`,
-                ...card(lit > 0.5 ? colors.soft : colors.card, lit > 0.5 ? colors.accent : colors.line),
+                ...card(colors, lit > 0.5),
                 fontSize: 34,
                 fontWeight: i === hi && lit > 0.5 ? 600 : 400,
                 opacity: k * (i === hi ? 1 : 1 - 0.55 * focus),
@@ -499,7 +502,7 @@ export function PickExplain({ props }: OverlayProps<PickExplainProps>) {
               top: ys[i],
               width: menuW,
               height: itemH,
-              ...card(on ? colors.soft : colors.card, on ? colors.accent : colors.line),
+              ...card(colors, on),
               padding: `0 ${layout.pad + 10}px`,
               display: 'flex',
               alignItems: 'center',
@@ -609,7 +612,7 @@ export function CodeCloseUp({ props }: OverlayProps<CodeCloseUpProps>) {
           left: AREA.left,
           top: 170,
           width: AREA.right - AREA.left,
-          ...card(colors.card, colors.line),
+          ...card(colors, false),
           padding: '44px 56px',
           fontFamily: videoTheme.font.mono,
           fontSize: 42,

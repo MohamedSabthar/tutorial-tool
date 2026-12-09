@@ -143,6 +143,7 @@ export class Explainers {
           : `1. set_explainer with the final component, props, narration (the storyboard's lines, as edited) and beats. Write scenes/<Name>.tsx only if no built-in or library scene can show it.`,
         `2. check_scene({"sceneId": "${job.sceneId}"}) until it passes (including its guideline problems: text under 24 px, orange text, outside the 7% margins, in the caption zone) and each beat's frame matches the storyboard.`,
         `3. generate_voiceover({"stepIds": ["${job.sceneId}"]}), then check_scene again (the beats now follow the voice). If the voice-over can't be generated (no voice chosen in the brief, or no ElevenLabs key), skip it: the beats follow the narration text until it is voiced. Say so in the summary.`,
+        `4. Review before you finish: check_scene({"sceneId": "${job.sceneId}", "frames": "all"}) sends every frame at full size. Look at each one against the demo-video identity checklist: overflowing, cut-off or overlapping text, text touching a border, boxes and lines that don't line up (edges, centres, equal gaps and padding), lines that miss a box, the margins and caption zone, and whether each beat shows what the storyboard says. Repair only what you find (don't redesign what works), then review again. Repeat until it passes and every frame looks right; explainer_done refuses until the scene as it is now has passed a full review.`,
         `Keep the transitions. Finish with explainer_done({"sceneId": "${job.sceneId}", "summary": "<one or two sentences>"}).`,
       ].join('\n'),
     ].join('\n\n');

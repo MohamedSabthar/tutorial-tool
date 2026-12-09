@@ -82,7 +82,7 @@ import { checkOverlay } from './overlayCheck';
 import { RunManager } from './runs';
 import { Library } from './library';
 import { Explainers } from './explainers';
-import { checkScene } from './sceneCheck';
+import { checkScene, sceneStamp } from './sceneCheck';
 import { execFile } from 'node:child_process';
 import { constants as fsConstants, existsSync } from 'node:fs';
 import {
@@ -222,6 +222,14 @@ export async function startEngine(opts: EngineOptions): Promise<Engine> {
             timeline: (await timelines.get(slug)).timeline,
             overlays: await overlays(),
             stage: headless,
+          }),
+        sceneStamp: async (sceneId) =>
+          sceneStamp({
+            workspace: opts.workspace,
+            slug,
+            sceneId,
+            timeline: (await timelines.get(slug)).timeline,
+            overlays: await overlays(),
           }),
         checkVideo: async () => {
           const { timeline } = await timelines.get(slug);

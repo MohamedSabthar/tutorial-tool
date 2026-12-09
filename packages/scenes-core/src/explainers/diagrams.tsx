@@ -7,6 +7,7 @@ import {
   ease,
   route,
   segment,
+  videoTheme,
   type OverlayMeta,
   type OverlayProps,
 } from '@studio/overlay-sdk';
@@ -221,9 +222,10 @@ export function PartSwitchesOn({ props }: OverlayProps<PartSwitchesOnProps>) {
                   textTransform: 'uppercase',
                   padding: '6px 16px',
                   borderRadius: 999,
-                  color: swapped > 0.5 ? colors.card : colors.muted,
-                  background: swapped > 0.5 ? colors.accent : 'transparent',
-                  border: `2px solid ${swapped > 0.5 ? colors.accent : colors.line}`,
+                  // On the lit (Cobalt) box the new state is a white chip with Cobalt text.
+                  color: swapped > 0.5 ? colors.accent : colors.muted,
+                  background: swapped > 0.5 ? videoTheme.onAccent : 'transparent',
+                  border: `2px solid ${swapped > 0.5 ? videoTheme.onAccent : colors.line}`,
                 }}
               >
                 {swapped > 0.5 ? props.to : props.from}

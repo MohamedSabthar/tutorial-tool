@@ -127,7 +127,7 @@ export default function RequestPath({ props }: OverlayProps<Props>) {
 
 | Piece | What it draws |
 | --- | --- |
-| `DiagramBox({rect, label, t, at, lit, dim})` | A box with a name only (20 px padding), rising in when its line arrives; `lit` 0..1 lights it Cobalt, `dim` steps it back |
+| `DiagramBox({rect, label, t, at, lit, dim})` | A box with a name only (20 px padding), rising in when its line arrives; `lit` 0..1 lights it (solid Cobalt, white text, the chat-bubble blue), `dim` steps it back; `boxColors(colors, lit)` gives the same colours to your own boxes |
 | `route(a, b, {turnX, turnY, offset})` | Points for a straight line between two boxes: horizontal and vertical runs with rounded corners, touching both edges |
 | `DiagramLine({points, t, at, arrow, live, pulse})` | The line drawing in (12 frames); the arrowhead is drawn with it; `live: [from, to]` runs dashes only while active; `pulse` sends a dot along it |
 | `DiagramLines` | The SVG layer the lines go in (put it before the boxes) |
@@ -158,6 +158,19 @@ start from the idea, not from a template.
    `guideline` ones (text under 24 px, orange text, outside the margins, in the caption zone),
    and what the frames show: overlapping text, a beat where nothing changes, more than ~12 words
    on screen.
+6. **Review it before you finish** (every explainer, designed or built-in):
+   `check_scene({sceneId, frames: "all"})` sends every frame at full size. Look at each one
+   against the identity checklist and fix what you find, and only that (don't redesign what
+   works):
+   - text that overflows or is cut off, shortened with "…", touching a border, or sitting on
+     other text (the check also measures these: `spills out of its box`, `touches its box's
+     border`, `cut off`, `overlaps`);
+   - things that should line up and don't: box edges and centres, equal gaps and padding, a
+     row or column that drifts, lines that miss a box edge or end short of it;
+   - the 7% margins, the 54 px top, the caption zone; nothing under 24 px; no orange text;
+   - each beat's frame showing what the storyboard says, one change at a time.
+   Then review again. `explainer_done` refuses until the scene as it is now has passed a full
+   review; if something truly can't be fixed, finish with `unresolved` saying what and why.
 
 Where to put it:
 
@@ -178,8 +191,10 @@ explainers that means:
 - **Flat ground:** the video's Mist or Blackout, nothing else behind the content: no dot grid,
   glow, gradient, texture or frame. No eyebrow, footer or logo in an explainer.
 - **Colours** from `useGround().colors`: boxes `card` with a `line` edge, text `ink` and
-  `muted`, what the narration is on `accent` (Cobalt) or `soft`. Signal orange is never text or
-  a fill: at most one small dot or rule in a frame.
+  `muted`. What the narration is on is the kit's chat-bubble blue: a solid `accent` (Cobalt)
+  fill with `videoTheme.onAccent` (white) text, as `DiagramBox` `lit` and `boxColors(colors,
+  true)` draw it; lines and small marks in `accent`. Signal orange is never text or a fill: at
+  most one small dot or rule in a frame.
 - **Type:** Sora 400 and 600, sentence case, no full stop on a headline. Headline 88 px or the
   `fitTitle` ladder; box names 30–40 px; **nothing under 24 px**.
 - **Space:** 134 px side margins, 54 px top, 20 px padding in boxes, gaps of 32 / 32 / 12. Keep

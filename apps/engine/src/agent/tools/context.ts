@@ -27,6 +27,8 @@ export interface ToolContext {
   fit: Pick<TimingFit, 'fit'>;
   checkOverlay(file: string, opts: { times?: number[]; instanceId?: string }): Promise<CheckResult>;
   checkScene(sceneId: string): Promise<SceneCheckResult>;
+  /** The current version of an explainer scene (sceneCheck's sceneStamp). */
+  sceneStamp(sceneId: string): Promise<string>;
   /** Final QA of the rendered video (see videoCheck.ts). */
   checkVideo(): Promise<VideoCheckResult>;
   explainers: Explainers;

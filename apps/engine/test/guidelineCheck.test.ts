@@ -26,6 +26,22 @@ describe('frame rules', () => {
     expect(guidelineIssues([sample({ y: 950 })], { captionZone: true })).toEqual([]);
   });
 
+  it('flag text that spills out of, touches or is cut off by its box, and text on text', () => {
+    const box = { x: 380, y: 280, w: 240, h: 80 };
+    expect(guidelineIssues([sample({ box })], { scene: true })).toEqual([]);
+    expect(guidelineIssues([sample({ box: { ...box, w: 150 } })])[0]).toMatch(/spills out of its box/);
+    expect(guidelineIssues([sample({ box: { ...box, x: 395, w: 210 } })])[0]).toMatch(
+      /touches its box's border/,
+    );
+    expect(guidelineIssues([sample({ cut: true })])[0]).toMatch(/cut off by its container/);
+    expect(guidelineIssues([sample({ truncated: true })])[0]).toMatch(/shortened with "…"/);
+    expect(guidelineIssues([sample(), sample({ text: 'Remove', x: 450, y: 310 })])).toEqual([
+      '"Add Tool" overlaps "Remove": move one of them or give them more room',
+    ]);
+    // Neighbours on one line (or a word running into the next) don't count.
+    expect(guidelineIssues([sample(), sample({ text: 'next', x: 598 })])).toEqual([]);
+  });
+
   it('keep explainer text inside the 7% margins and clear of the top', () => {
     expect(guidelineIssues([sample({ x: 90 })], { scene: true })[0]).toMatch(/7% side margins/);
     expect(guidelineIssues([sample({ y: 20 })], { scene: true })[0]).toMatch(/top/);

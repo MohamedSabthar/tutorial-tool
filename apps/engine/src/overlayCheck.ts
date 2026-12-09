@@ -197,6 +197,21 @@ export async function contactSheet(frames: { png: Buffer; label: string }[]): Pr
   }
 }
 
+/** One frame as a full-size JPEG (1920 × 1080), for a close look at text and alignment. */
+export async function frameJpeg(png: Buffer): Promise<Buffer> {
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'studio-frame-'));
+  try {
+    const src = path.join(dir, 'f.png');
+    const out = path.join(dir, 'f.jpg');
+    await writeFile(src, png);
+    const r = await run('ffmpeg', ['-v', 'error', '-i', src, '-q:v', '3', out]);
+    if (r.code !== 0) throw new Error(r.out);
+    return await readFile(out);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+}
+
 /**
  * check_overlay: type-check, determinism lint, bundle, then render the component in the
  * project's timeline (its first instance, or a temporary test instance with default props on

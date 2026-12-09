@@ -5,6 +5,8 @@ import type { OverlayServer } from './overlayServer';
 import type { HeadlessStage } from './render';
 import { registerSharedModules } from './agent/catalog';
 import path from 'node:path';
+import { createHash } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
 
 export interface SceneCheckResult {
   ok: boolean;
@@ -18,6 +20,31 @@ export interface SceneCheckResult {
   frames: { label: string; t: number; beat: string | null; png: Buffer }[];
   sheet: Buffer | null;
   span: { start: number; end: number };
+  /** The version of the scene checked (see sceneStamp). */
+  stamp: string;
+}
+
+/**
+ * A fingerprint of what an explainer shows: the scene (component, props, narration, beats),
+ * its voice-over lines and, for a scene file, the file itself. explainer_done compares it with
+ * the last full review, so a change after the review needs another one.
+ */
+export async function sceneStamp(opts: {
+  workspace: string;
+  slug: string;
+  sceneId: string;
+  timeline: Timeline;
+  overlays: Pick<OverlayServer, 'list'>;
+}): Promise<string> {
+  const scene = opts.timeline.scenes.find((s) => s.id === opts.sceneId);
+  const h = createHash('sha1');
+  h.update(JSON.stringify(scene ?? null));
+  h.update(JSON.stringify(opts.timeline.voice.filter((v) => v.owner === opts.sceneId)));
+  if (scene?.kind === 'explainer' && !scene.component.startsWith('core:')) {
+    const entry = (await opts.overlays.list(opts.slug)).find((e) => e.id === scene.component);
+    if (entry) h.update(await readFile(path.join(opts.workspace, entry.path)).catch(() => ''));
+  }
+  return h.digest('hex');
 }
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
@@ -40,6 +67,7 @@ export async function checkScene(opts: {
   const scene = tl.scenes.find((s): s is ExplainerScene => s.id === opts.sceneId && s.kind === 'explainer');
   if (!scene) throw new RpcError(`no explainer scene "${opts.sceneId}"`, 'not_found');
   const problems: Problem[] = [];
+  const stamp = await sceneStamp(opts);
 
   // The component: built-in, or a file to check like an overlay.
   await registerSharedModules();
@@ -152,5 +180,6 @@ export async function checkScene(opts: {
     frames,
     sheet,
     span: { start: span.start, end: span.end },
+    stamp,
   };
 }

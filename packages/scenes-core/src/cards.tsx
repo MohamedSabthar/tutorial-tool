@@ -514,11 +514,14 @@ export function SoFar({ props }: OverlayProps<SoFarProps>) {
                 {now && (
                   <small
                     style={{
+                      display: 'block',
                       fontSize: SF.label,
+                      lineHeight: 1.2,
                       fontWeight: 600,
                       letterSpacing: '0.16em',
                       color: colors.accent,
-                      marginBottom: 7,
+                      // Clear of the name below, as in the kit (inline, the margin was ignored).
+                      marginBottom: 14,
                       opacity: c2,
                       transform: `translateY(${px((1 - c2) * 15)}px)`,
                     }}

@@ -52,6 +52,9 @@ export interface AuditText {
   w: number;
   h: number;
   zoomed?: boolean;
+  box?: { x: number; y: number; w: number; h: number };
+  cut?: boolean;
+  truncated?: boolean;
 }
 
 export interface RenderHostOptions {

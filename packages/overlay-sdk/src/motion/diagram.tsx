@@ -1,7 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react';
 import type { Rect } from '@studio/core';
 import { useGround } from '../ground';
-import { videoTheme } from '../identity';
+import { videoTheme, type GroundColors } from '../identity';
 import { ease, segment } from './ease';
 import { layout } from './layout';
 
@@ -267,6 +267,19 @@ export function diagramBoxAt(t: number, at: number): number {
 }
 
 /**
+ * The colours of a box, lit or not. A lit box is the kit's chat-bubble blue: a solid Cobalt
+ * fill with white text, so the one thing that matters reads at once. Unlit boxes are cards.
+ */
+export function boxColors(
+  colors: GroundColors,
+  lit: boolean,
+): { background: string; border: string; color: string } {
+  return lit
+    ? { background: colors.accent, border: `2px solid ${colors.accent}`, color: videoTheme.onAccent }
+    : { background: colors.card, border: `2px solid ${colors.line}`, color: colors.ink };
+}
+
+/**
  * A diagram box: a card with its name only, the same padding everywhere. `lit` marks the one
  * the voice is on (a cobalt edge, no glow); `dim` steps it back to 40%.
  */
@@ -303,8 +316,7 @@ export function DiagramBox({
         boxSizing: 'border-box',
         padding: layout.pad,
         borderRadius: 19,
-        background: lit > 0.5 ? colors.soft : colors.card,
-        border: `2px solid ${lit > 0.5 ? colors.accent : colors.line}`,
+        ...boxColors(colors, lit > 0.5),
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
@@ -312,7 +324,6 @@ export function DiagramBox({
         fontFamily: videoTheme.font.sans,
         fontSize: 34,
         fontWeight: 600,
-        color: colors.ink,
         opacity: k * (1 - 0.6 * dim),
         transform: `translateY(${(1 - k) * DIAGRAM.rise}px)`,
         ...style,

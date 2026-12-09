@@ -15,6 +15,7 @@ import { projectTools } from '../src/agent/tools/project';
 import { frameTools } from '../src/agent/tools/frames';
 import { voTools } from '../src/agent/tools/vo';
 import { editingTools } from '../src/agent/tools/editing';
+import { explainerTools } from '../src/agent/tools/insertExplainer';
 import { RecordingEdits, TimingFit } from '../src/timing';
 import { Voiceover } from '../src/vo';
 import { annotationMessage } from '../src/agent/annotationContext';
@@ -102,6 +103,7 @@ beforeAll(async () => {
     fit: null as never,
     checkOverlay: null as never,
     checkScene: null as never,
+    sceneStamp: null as never,
     checkVideo: null as never,
     explainers: null as never,
     onTake: () => {},
@@ -474,5 +476,67 @@ describe('studio tools', () => {
     expect(m.images).toHaveLength(2);
     for (const im of m.images)
       expect(Buffer.from(im.data, 'base64').subarray(0, 2)).toEqual(Buffer.from([0xff, 0xd8]));
+  });
+  it('finishes an explainer only after a passing full review of the scene as it is now', async () => {
+    let stamp = 'v1';
+    let ok = false;
+    const done: string[] = [];
+    const png = execFileSync('ffmpeg', [
+      '-v',
+      'error',
+      '-f',
+      'lavfi',
+      '-i',
+      'color=c=white:s=64x36',
+      '-frames:v',
+      '1',
+      '-f',
+      'image2pipe',
+      '-vcodec',
+      'png',
+      '-',
+    ]);
+    const local: ToolContext = {
+      ...ctx,
+      sceneStamp: async () => stamp,
+      checkScene: async (sceneId) => ({
+        ok,
+        sceneId,
+        component: 'core:HowItFits',
+        problems: ok ? [] : [{ stage: 'guideline', message: '"Long name" spills out of its box' }],
+        alignment: [],
+        voiced: false,
+        frames: [{ label: 'start', t: 10.3, beat: null, png }],
+        sheet: null,
+        span: { start: 10, end: 20 },
+        stamp,
+      }),
+      explainers: {
+        attachFrames: async () => {},
+        done: async (_slug: string, _id: string, summary: string) => {
+          done.push(summary);
+        },
+      } as never,
+    };
+    const ex = (name: string, args: Record<string, unknown>) =>
+      explainerTools(local)
+        .find((t) => t.name === name)!
+        .handler(args as never, {});
+    const finish = { sceneId: 'sc-9', summary: 'Built it.' };
+    // No review yet.
+    expect(text(await ex('explainer_done', finish))).toMatch(/no full review/);
+    // A contact-sheet check is not the review; a full one with problems isn't enough either.
+    await ex('check_scene', { sceneId: 'sc-9' });
+    expect(text(await ex('explainer_done', finish))).toMatch(/no full review/);
+    const full = await ex('check_scene', { sceneId: 'sc-9', frames: 'all' });
+    expect(full.content.filter((c) => c.type === 'image')).toHaveLength(1);
+    expect(text(await ex('explainer_done', finish))).toMatch(/found problems/);
+    // Fixed, but changed since the review: review again.
+    ok = true;
+    stamp = 'v2';
+    expect(text(await ex('explainer_done', finish))).toMatch(/changed since the last review/);
+    await ex('check_scene', { sceneId: 'sc-9', frames: 'all' });
+    expect(text(await ex('explainer_done', finish))).toMatch(/Recorded/);
+    expect(done).toEqual(['Built it.']);
   });
 });
