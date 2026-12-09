@@ -13,13 +13,13 @@ export const POINTER = {
    * goes; the second is a very faint echo (`echo` of the first's strength). Nothing else is drawn, so what was clicked stays readable. `length` is the whole ripple.
    */
   ring: {
-    size: 96,
+    size: 76,
     rings: 2,
     gap: 0.18,
     spread: 0.6,
     length: 0.78,
     stroke: 3,
-    opacity: 0.85,
+    opacity: 0.65,
     from: 0.12,
     /** The second ring's strength against the first: a very faint echo. */
     echo: 0.2,
