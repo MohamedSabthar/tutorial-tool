@@ -1379,15 +1379,17 @@ export class PipelineManager {
                 'Made again under the current rules: good motion graphics (relevant and relatable), the demo-video identity, and a full-frame review before it is done. Keep the idea; redesign what does not meet the rules.',
               )) ?? [];
             const speeds = (await this.deps.speedPieces?.(slug).catch(() => [])) ?? [];
-            await this.agentStageWithHelp(
-              slug,
-              live,
-              'post',
-              redoPostInstruction({
-                explainers: jobs.map((j) => ({ sceneId: j.sceneId, brief: j.brief })),
-                speeds,
-              }),
-            );
+            // After a restart, storyboards already waiting for review need nothing from the agent.
+            if (jobs.length || speeds.length)
+              await this.agentStageWithHelp(
+                slug,
+                live,
+                'post',
+                redoPostInstruction({
+                  explainers: jobs.map((j) => ({ sceneId: j.sceneId, brief: j.brief })),
+                  speeds,
+                }),
+              );
             // The user approves each storyboard in the Studio; the agent builds it. Wait for all.
             for (;;) {
               const p = await this.deps.explainers?.pending(slug);

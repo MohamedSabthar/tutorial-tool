@@ -292,15 +292,18 @@ export class Explainers {
   }
 
   /**
-   * Reopens every explainer of the project to be made again under the current rules: each goes
+   * Reopens the project's finished explainers to be made again under the current rules: each goes
    * back to storyboarding, keeping its brief and last storyboard as the starting point. Returns
-   * the reopened jobs.
+   * the jobs that need a storyboard from the agent: those reopened and those still storyboarding.
+   * Jobs already waiting for review or being built are left as they are, so a run that restarts
+   * (a resume, an engine reload) doesn't throw away storyboards the user has yet to see.
    */
   async reopenAll(slug: string, note: string): Promise<ExplainerJob[]> {
     const open: ExplainerJob[] = [];
     for (const job of await this.list(slug)) {
-      if (job.status === 'cancelled') continue;
-      open.push(await this.update(slug, job.sceneId, { status: 'storyboarding', feedback: note }));
+      if (job.status === 'done')
+        open.push(await this.update(slug, job.sceneId, { status: 'storyboarding', feedback: note }));
+      else if (job.status === 'storyboarding') open.push(job);
     }
     return open;
   }
