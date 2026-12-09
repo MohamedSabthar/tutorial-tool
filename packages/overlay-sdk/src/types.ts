@@ -19,8 +19,8 @@ export interface OverlayMeta<P extends z.ZodType = z.ZodType> {
    */
   beats?: string[];
   /**
-   * Scenes: where a recorded frame lands in the scene's first layout (stage px), for the
-   * FreezeMorph transition. Defaults to a centred box.
+   * Scenes: where a recorded frame lands in the scene's first layout (stage px), for the match
+   * cut. Defaults to a centred box.
    */
   morph?: { x: number; y: number; w: number; h: number };
   /** Seconds, used when the instance is first created. */

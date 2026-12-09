@@ -46,7 +46,12 @@ export function OverlayRenderer({
   const value: OverlayInstanceContext = { id, start, end, anchor: anchor ?? null };
   return (
     <OverlayBoundary id={id} onError={onError}>
-      <OverlayContext.Provider value={value}>{children}</OverlayContext.Provider>
+      <OverlayContext.Provider value={value}>
+        {/* Marks the overlay's DOM for checks (display: contents adds no box). */}
+        <div data-overlay-id={id} style={{ display: 'contents' }}>
+          {children}
+        </div>
+      </OverlayContext.Provider>
     </OverlayBoundary>
   );
 }

@@ -1,5 +1,6 @@
 import { buildTimeMap, resolveBeats, RpcError, type ExplainerScene, type Timeline } from '@studio/core';
 import { contactSheet, lintOverlay, typecheckOverlay, type Problem } from './overlayCheck';
+import { frameIssues } from './guidelineCheck';
 import type { OverlayServer } from './overlayServer';
 import type { HeadlessStage } from './render';
 import { registerSharedModules } from './agent/catalog';
@@ -119,11 +120,14 @@ export async function checkScene(opts: {
   else for (const u of [0.25, 0.5, 0.75]) shots.push({ label: `${u * 100}%`, local: length * u, beat: null });
   shots.push({ label: 'end', local: Math.max(0, length - 0.3), beat: null });
   const times = shots.map((s) => r2(span.start + Math.min(Math.max(s.local, 0), length - 0.05)));
-  const rendered = await opts.stage.render(opts.slug, times);
+  const rendered = await opts.stage.render(opts.slug, times, undefined, [scene.id]);
   for (const f of rendered)
     for (const [id, message] of Object.entries(f.errors))
       if (id === scene.id || id === scene.component)
         problems.push({ stage: 'render', message: `at t=${f.t}: ${message}` });
+  // The demo-video identity's checklist on what each frame shows (size, orange, margins).
+  for (const message of frameIssues(rendered, scene.id, scene.component, true))
+    problems.push({ stage: 'guideline', message });
   const mid = rendered[Math.min(1, rendered.length - 1)]!;
   const [again] = await opts.stage.render(opts.slug, [mid.t]);
   if (again && !again.png.equals(mid.png))

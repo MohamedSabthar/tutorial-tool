@@ -52,8 +52,8 @@ export function sampleTimeline(): Timeline {
       },
     ],
     transitions: [
-      { id: 'tr-1', between: ['sc-1', 'sc-2'], component: 'core:FreezeMorph', duration: 1 },
-      { id: 'tr-2', between: ['sc-2', 'sc-3'], component: 'core:ZoomThrough', duration: 1 },
+      { id: 'tr-1', between: ['sc-1', 'sc-2'], component: 'core:MatchCut', duration: 1 },
+      { id: 'tr-2', between: ['sc-2', 'sc-3'], component: 'core:Push', duration: 1 },
     ],
     steps: [
       { id: 's1', title: 'Open the project', take: 'take-1', from: 0, to: 10 },

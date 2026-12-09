@@ -13,11 +13,12 @@ import plugin, { determinismRules } from '@studio/overlay-sdk/eslint-plugin';
 import type { OverlayServer } from './overlayServer';
 import { registerSharedModules } from './agent/catalog';
 import type { HeadlessStage } from './render';
+import { frameIssues, timelineIssues } from './guidelineCheck';
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 
 export interface Problem {
-  stage: 'typecheck' | 'lint' | 'bundle' | 'render' | 'determinism';
+  stage: 'typecheck' | 'lint' | 'bundle' | 'render' | 'determinism' | 'guideline';
   message: string;
   line?: number;
 }
@@ -291,6 +292,7 @@ export async function checkOverlay(opts: {
     opts.slug,
     times.map((x) => x.t),
     sendTimeline,
+    [instance.id],
   );
   const seen = new Set<string>();
   for (const f of frames)
@@ -307,6 +309,12 @@ export async function checkOverlay(opts: {
       stage: 'determinism',
       message: `rendering t=${mid.t} twice gave different frames: the component depends on something besides time and props`,
     });
+  // The demo-video identity's checklist: what the frames show, and the timeline rules.
+  for (const message of [
+    ...frameIssues(frames, instance.id, component, false),
+    ...timelineIssues(timeline, [instance.id]),
+  ])
+    problems.push({ stage: 'guideline', message });
   const sheet = await contactSheet(
     frames.map((f, i) => ({ png: f.png, label: `${times[i]!.label}  ${f.t.toFixed(2)} s` })),
   );

@@ -10,7 +10,8 @@
   "scripts": {
     "start": "tsx src/main.ts",
     "dev": "STUDIO_PORT=4317 STUDIO_TOKEN=dev-token tsx watch --exclude '**/node_modules/.cache/**' --exclude '../../workspace/**' --exclude '../../workspace-v2/**' src/main.ts",
-    "test": "vitest run"
+    "test": "vitest run",
+    "tokens": "tsx -e \"import('./src/identityTokens.ts').then(async (m) => (await import('node:fs')).writeFileSync('seed/workspace/.claude/skills/choreo-labs-demo-video-identity/reference/tokens.json', m.identityTokensJson()))\""
   },
   "dependencies": {
     "@anthropic-ai/claude-agent-sdk": "0.3.301",

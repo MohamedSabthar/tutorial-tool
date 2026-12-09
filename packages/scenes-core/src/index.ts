@@ -58,6 +58,8 @@ export {
   CodeCloseUpProps,
 } from './explainers/content';
 export { EndCardProps, PartTitleProps, SectionCardProps, SoFarProps, soFarTimes } from './cards';
+/** The built-ins' shared pieces, for scenes of your own: the content area, beats, headline, typing. */
+export { AREA, Frame, Headline, spread, stack, streamed, typed, useExplainer } from './explainers/kit';
 
 /**
  * Built-in scenes by component id: the identity's ten explainer patterns, then the openers and

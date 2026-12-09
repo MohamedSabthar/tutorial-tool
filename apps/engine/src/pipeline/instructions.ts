@@ -356,6 +356,7 @@ export function qaInstruction(): string {
       '- captions over the important part of the screen: edit them, or hide captions if they get in the way throughout',
       '- secrets, emails or machine paths on screen: add a core:Blur over them for as long as they show',
       '- a zoom that cuts off its target or moves too often: adjust or remove it',
+      '- the demo-video identity (choreo-labs-demo-video-identity skill): check_video reports text under 24 px, orange text, text in the caption zone or outside the margins, two pointers on one target, callouts over four words, and a video that does not end on the end card or the outro. Fix each (fewer words, one pointer, the built-in that draws it)',
       '- voice running into the next step: run generate_voiceover again (unchanged lines come from the cache, and it re-runs the timing fit)',
       '- stretches with no voice (find_silences lists them): narrate, speed up or cut each, as an editor would (add_voice_line, edit_recording), then fit_timing',
       "Things you can't fix from the timeline (an error dialog in the recording, a click off its word, a wrong screen) need a new take or a script change: don't record, list them in your summary for the user.",

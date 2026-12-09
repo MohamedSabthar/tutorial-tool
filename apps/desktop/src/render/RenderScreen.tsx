@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { parseTimeline, type Timeline } from '@studio/core';
+import { collectText, type TextSample } from '@studio/overlay-sdk';
 import { canvasCommits, exportFrameReady, videosSettled } from '@studio/stage';
 import { useLatestTake } from '../useTake';
 import { resolveTimeline } from '../studio/resolve';
@@ -11,10 +12,27 @@ interface RenderRequest {
   t: number;
   /** Renders this timeline instead of the project's (check_overlay adds a test instance). */
   timeline?: unknown;
+  /** Overlay or scene ids whose visible text to measure for the guideline checks; '*' for all. */
+  audit?: string[] | '*';
 }
 interface RenderResult {
   /** Overlay id or component → error message, for overlays that failed to load or render. */
   errors: Record<string, string>;
+  /** Visible text per overlay or scene id, when the request asked for an audit. */
+  audit?: Record<string, TextSample[]>;
+}
+
+/** The text of the requested overlays and scenes, measured on the stage. */
+function auditFrame(ids: string[] | '*'): Record<string, TextSample[]> {
+  const surface = document.querySelector('[data-stage-surface]');
+  if (!surface) return {};
+  const out: Record<string, TextSample[]> = {};
+  for (const el of surface.querySelectorAll('[data-overlay-id]')) {
+    const id = el.getAttribute('data-overlay-id')!;
+    if (ids !== '*' && !ids.includes(id)) continue;
+    (out[id] ??= []).push(...collectText(el, surface));
+  }
+  return out;
 }
 
 declare global {
@@ -41,6 +59,7 @@ export function RenderScreen({ slug }: { slug: string }) {
   const [req, setReq] = useState<{
     t: number;
     timeline: Timeline | null;
+    audit?: string[] | '*';
     /** The canvases' commit counts before this request (export waits for the next commit). */
     commits: Map<number, number>;
     done: (r: RenderResult) => void;
@@ -63,6 +82,7 @@ export function RenderScreen({ slug }: { slug: string }) {
         setReq({
           t: r.t,
           timeline: r.timeline ? parseTimeline(r.timeline) : null,
+          ...(r.audit ? { audit: r.audit } : {}),
           commits: canvasCommits(),
           done,
         });
@@ -97,7 +117,7 @@ export function RenderScreen({ slug }: { slug: string }) {
         if (st[c]?.error) errors.current[c] = st[c]!.error!;
         else if (!reg[c]) errors.current[c] = 'the component did not load';
       }
-      req.done({ errors: { ...errors.current } });
+      req.done({ errors: { ...errors.current }, ...(req.audit ? { audit: auditFrame(req.audit) } : {}) });
     })();
     return () => {
       cancelled = true;

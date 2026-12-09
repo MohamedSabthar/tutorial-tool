@@ -99,7 +99,7 @@ export function resolveTimeline(tl: Timeline, _events: RecorderEvent[]): Resolve
     return { id: o.id, component: o.component, start: o.start, end: o.end, props: o.props, anchor };
   });
   /**
-   * The recording position at t. During a freezing transition (FreezeMorph) the recording holds
+   * The recording position at t. During a freezing transition (the match cut) the recording holds
    * the frame at the transition's edge: the last frame shown before it cuts away, or the first
    * frame it comes back to.
    */

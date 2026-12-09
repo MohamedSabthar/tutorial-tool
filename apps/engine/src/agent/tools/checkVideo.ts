@@ -5,7 +5,7 @@ export function checkVideoTools(ctx: ToolContext) {
   return [
     tool(
       'check_video',
-      'Final QA of the tutorial as it will be exported. It reports what can be found from the timeline and the take (voice running into the next step, clicks off their words, dialogs or notifications left on screen, captions too long or too short, overlays failing to render), and returns contact sheets of composited frames at the start and end of every step and at every click and key press. Look at every frame: an overlay covering what is clicked, captions over the important part of the screen, error dialogs, secrets or machine paths that need a Blur, a zoom that cuts off the target.',
+      'Final QA of the tutorial as it will be exported. It reports what can be found from the timeline and the take (voice running into the next step, clicks off their words, dialogs or notifications left on screen, captions too long or too short, overlays failing to render, and the demo-video identity: text under 24 px, orange text, text in the caption zone or outside the margins of an explainer, two pointers on one target, callouts over four words, a video that does not end on the end card or the outro), and returns contact sheets of composited frames at the start and end of every step and at every click and key press. Look at every frame: an overlay covering what is clicked, captions over the important part of the screen, error dialogs, secrets or machine paths that need a Blur, a zoom that cuts off the target.',
       {},
       async () => {
         try {

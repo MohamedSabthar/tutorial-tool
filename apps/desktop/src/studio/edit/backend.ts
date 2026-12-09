@@ -57,7 +57,7 @@ export interface EditBackend {
   revoice: (id: string, text: string) => Promise<void>;
   /** Saves a step's script and voices it. */
   voiceStep: (stepId: string, text: string) => Promise<void>;
-  /** Inserts an explainer scene at output time `at` (freeze morphs in and out next to the recording). */
+  /** Inserts an explainer scene at output time `at` (with transitions in and out, chosen by job). */
   insertScene: (at: number, component: string) => Promise<void>;
   removeScene: (sceneId: string) => Promise<void>;
   /** Puts in the opening and closing cards (intro, part title, So far, end card or outro). */
@@ -196,8 +196,8 @@ export function useEngineBackend(slug: string, enabled: boolean): EditBackend {
   };
 }
 
-/** The engine's scenes.insert on a timeline: the scene, freeze morphs next to the recording, later items moved. */
-function insertWithMorphs(t: Timeline, at: number, component: string): Timeline {
+/** The engine's scenes.insert on a timeline: the scene, transitions in and out, later items moved. */
+function insertWithTransitions(t: Timeline, at: number, component: string): Timeline {
   const { timeline: next, sceneId } = insertExplainerScene(t, at, {
     kind: 'explainer',
     component,
@@ -307,7 +307,7 @@ export function useMockBackend(slug: string, enabled: boolean, seed?: (t: Timeli
       change('Edit voice line', (t) => ({ ...t, voice: t.voice.map((v) => (v.id === id ? { ...v, text, manual: true } : v)) })),
     voiceStep: (stepId, text) =>
       change('Edit script', (t) => ({ ...t, steps: t.steps.map((s) => (s.id === stepId ? { ...s, narration: text } : s)) })),
-    insertScene: (at, component) => change('Insert explainer', (t) => insertWithMorphs(t, at, component)),
+    insertScene: (at, component) => change('Insert explainer', (t) => insertWithTransitions(t, at, component)),
     removeScene: (sceneId) => change('Remove explainer', (t) => removeExplainerScene(t, sceneId)),
     // The preview can't read the series: the part title shows the tutorial's title, ending on the outro.
     applyCards: (title) =>

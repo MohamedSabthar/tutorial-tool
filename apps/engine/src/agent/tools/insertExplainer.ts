@@ -73,7 +73,7 @@ export function explainerTools(ctx: ToolContext) {
     ),
     tool(
       'check_scene',
-      'Check an explainer scene: code checks for its component file, frames rendered in the tutorial just after each beat (plus start and end) as a contact sheet, a determinism re-render, and how the beats line up with the narration (or voice-over). Run it after every change to the scene; during the storyboard its frames become the review cards.',
+      'Check an explainer scene: code checks for its component file, frames rendered in the tutorial just after each beat (plus start and end) as a contact sheet, a determinism re-render, guideline problems in its text (under 24 px, orange, outside the 7% margins or in the caption zone), and how the beats line up with the narration (or voice-over). Run it after every change to the scene; during the storyboard its frames become the review cards.',
       { sceneId: z.string() },
       async ({ sceneId }) => {
         try {

@@ -1,10 +1,11 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { z } from 'zod';
+import { useGround } from '../ground';
 import { groundColors } from '../identity';
 import { theme } from '../theme';
 
-/** Type sizes on the 1920×1080 stage for explainer scenes. */
-export const sceneType = { display: 76, title: 56, heading: 40, body: 30, caption: 22, small: 18 } as const;
+/** Type sizes on the 1920×1080 stage for explainer scenes (nothing under 24 px: the identity). */
+export const sceneType = { display: 76, title: 56, heading: 40, body: 30, caption: 24, small: 24 } as const;
 
 /** Safe margin inside the frame, in stage px: the identity's 7% margin. */
 export const SAFE = 134;
@@ -114,20 +115,21 @@ export const sceneTitleStyle = { fontWeight: 600, letterSpacing: '-0.04em', line
 
 /** Small uppercase label above a heading or a group. */
 export const sceneEyebrowStyle = {
-  fontSize: 20,
+  fontSize: 24,
   fontWeight: 600,
   letterSpacing: '0.04em',
   textTransform: 'uppercase',
 } as const;
 
 /**
- * The frame every explainer scene sits in: the flat ground (Blackout or Mist) and the 7% margins
+ * The frame every explainer scene sits in: the flat ground and the 7% margins. Without `theme`
+ * it is the video's ground (Mist or Blackout, from the timeline); a given theme picks one
  * (children are laid out inside them). Nothing else: the identity has no eyebrows, footers or
  * logos in explainers. `eyebrow` and `footer` are kept so older scenes still compile; they are
  * not drawn.
  */
 export function SceneFrame({
-  theme: name = 'choreo-dark',
+  theme: given,
   children,
   style,
 }: {
@@ -137,6 +139,9 @@ export function SceneFrame({
   children?: ReactNode;
   style?: CSSProperties;
 }) {
+  // Without a theme the scene sits on the video's ground (one ground for the whole video).
+  const { ground } = useGround();
+  const name = given ?? (ground === 'mist' ? 'choreo-light' : 'choreo-dark');
   const p = THEMES[resolveSceneTheme(name)];
   return (
     <div

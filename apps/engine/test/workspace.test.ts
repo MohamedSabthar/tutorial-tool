@@ -140,6 +140,54 @@ describe('workspace upgrades', () => {
     expect(status).toContain('.claude/skills/wso2-integrator/pages/http-service.ts');
     await rm(path.dirname(dir), { recursive: true, force: true });
   });
+
+  it('keeps the design skills and tokens current until someone edits them, in identity workspaces only', async () => {
+    const dir = path.join(await mkdtemp(path.join(os.tmpdir(), 'studio-refresh-')), 'ws');
+    const ws = new Workspace(dir);
+    await ws.init();
+    const { execFileSync } = await import('node:child_process');
+    const commit = (message: string) =>
+      execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qam', message], {
+        cwd: dir,
+      });
+    const overlay = path.join(dir, '.claude/skills/overlay-authoring/SKILL.md');
+    const explainer = path.join(dir, '.claude/skills/explainer-authoring/SKILL.md');
+    const seeded = await readFile(overlay, 'utf8');
+    // An older seed (committed by the app), and an agent's own edit.
+    await writeFile(overlay, 'the old look\n');
+    await writeFile(path.join(dir, 'theme/brand.ts'), 'export const theme = {};\n');
+    commit('workspace: add seed knowledge');
+    await writeFile(explainer, 'my explainer notes\n');
+    commit('skills: explainer notes');
+    // An older CLAUDE.md with lessons (so it isn't replaced) and the old skills list.
+    const claude = (await readFile(path.join(dir, 'CLAUDE.md'), 'utf8'))
+      .replace(/ {2}- `choreo-labs-demo-video-identity`[\s\S]*?(?= {2}- `overlay-authoring`)/, '')
+      .replace('  - `explainer-authoring`: writing and placing explainer scenes.\n', '')
+      .replace(
+        '<!-- The agent appends short, general lessons here after each tutorial. -->',
+        '- Wait for toasts.',
+      );
+    await writeFile(path.join(dir, 'CLAUDE.md'), claude);
+    commit('lessons: toasts');
+
+    // Not an identity workspace (the old one): nothing changes.
+    await rm(path.join(dir, '.studio/video-identity'));
+    await ws.ensure();
+    expect(await readFile(overlay, 'utf8')).toBe('the old look\n');
+
+    await writeFile(path.join(dir, '.studio/video-identity'), '1\n');
+    await ws.ensure();
+    expect(await readFile(overlay, 'utf8')).toBe(seeded);
+    expect(await readFile(path.join(dir, 'theme/brand.ts'), 'utf8')).toContain('"accent": "#1F4FFF"');
+    expect(await readFile(explainer, 'utf8')).toBe('my explainer notes\n');
+    const md = await readFile(path.join(dir, 'CLAUDE.md'), 'utf8');
+    expect(md).toContain('`choreo-labs-demo-video-identity`');
+    expect(md).toContain('`explainer-authoring`');
+    expect(md).toContain('- Wait for toasts.');
+    expect((await ws.log(1))[0]?.subject).toBe('workspace: update seed knowledge');
+    expect(execFileSync('git', ['status', '--porcelain'], { cwd: dir, encoding: 'utf8' })).toBe('');
+    await rm(path.dirname(dir), { recursive: true, force: true });
+  });
 });
 
 describe('starting from an older workspace', () => {

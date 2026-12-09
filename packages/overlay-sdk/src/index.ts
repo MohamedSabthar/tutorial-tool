@@ -33,6 +33,7 @@ export {
   type VideoTheme,
 } from './identity';
 export * from './motion';
+export { collectText, GUIDELINE, guidelineIssues, type GuidelineOptions, type TextSample } from './guideline';
 export { GroundContext, useGround } from './ground';
 export { ChoreoLogo, ChoreoMark, ChoreoWordmark, CHOREO_MARK, CHOREO_MARK_VIEWBOX } from './brand';
 

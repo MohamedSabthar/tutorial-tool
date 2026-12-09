@@ -9,11 +9,11 @@ import {
   PRODUCTS,
   PRONUNCIATIONS,
   README_KEEP,
-  THEME_TS,
   WORKSPACE_CLAUDE_MD,
   WORKSPACE_GITIGNORE,
   WORKSPACE_SETTINGS,
 } from './templates';
+import { THEME_TS } from './identityTokens';
 
 const run = promisify(execFile);
 
@@ -35,6 +35,25 @@ const IMPORTED = [
 ];
 /** Skills that teach the old video look; the new workspace takes these from the seed instead. */
 const REPLACED_SKILLS = ['overlay-authoring', 'explainer-authoring'];
+/**
+ * Seed files the app keeps current: the design skills and the identity's tokens. A newer seed
+ * replaces the workspace's copy while only the app has ever committed it; once the agent or the
+ * user edits one, theirs wins.
+ */
+const MANAGED_SKILLS = [...REPLACED_SKILLS, 'choreo-labs-demo-video-identity'];
+const MANAGED_FILES = ['theme/brand.ts'];
+/** Commits the app makes to seed files (anything else is someone's edit). */
+const SEED_COMMITS = new Set([
+  'workspace: initialize knowledge base',
+  'workspace: add seed knowledge',
+  'workspace: update seed knowledge',
+]);
+/**
+ * Marks a workspace made for the demo-video identity (a new one; one imported from the old
+ * workspace has the import marker). Only these get managed files refreshed: the old workspace,
+ * if this engine is ever pointed at it, keeps the skills the old look needs.
+ */
+const IDENTITY_MARKER = '.studio/video-identity';
 
 export interface WorkspaceStatus {
   path: string;
@@ -74,7 +93,7 @@ export class Workspace {
       ['.claude/skills/README.md', README_KEEP('Skills: one folder per product and per authoring topic')],
       ['overlays/README.md', README_KEEP('Shared overlay components')],
       ['scenes/README.md', README_KEEP('Shared explainer scenes')],
-      ['theme/brand.ts', THEME_TS],
+      ['theme/brand.ts', THEME_TS()],
       ['products.json', JSON.stringify(PRODUCTS, null, 2) + '\n'],
       ['pronunciations.json', JSON.stringify(PRONUNCIATIONS, null, 2) + '\n'],
       ['projects/README.md', README_KEEP('Tutorial projects')],
@@ -89,6 +108,8 @@ export class Workspace {
     await this.copySeed();
     if (!(await exists(path.join(this.root, '.git')))) {
       await this.git(['init', '-q', '-b', 'main']);
+      await mkdir(path.join(this.root, path.dirname(IDENTITY_MARKER)), { recursive: true });
+      await writeFile(path.join(this.root, IDENTITY_MARKER), '1\n');
     }
     await this.commit('workspace: initialize knowledge base');
     return this.status();
@@ -153,6 +174,71 @@ export class Workspace {
     if (await this.ensureIgnored()) added.push('.gitignore');
     if (await this.upgradeClaudeMd()) added.push('CLAUDE.md');
     if (added.length) await this.commit('workspace: add seed knowledge', added);
+    const updated = await this.refreshManaged();
+    if (await this.addSkillsToClaudeMd()) updated.push('CLAUDE.md');
+    if (updated.length) await this.commit('workspace: update seed knowledge', updated);
+  }
+
+  /** Whether this workspace follows the demo-video identity (see IDENTITY_MARKER). */
+  private async identityEra(): Promise<boolean> {
+    return (
+      (await exists(path.join(this.root, IDENTITY_MARKER))) ||
+      (await exists(path.join(this.root, IMPORT_MARKER)))
+    );
+  }
+
+  /**
+   * Brings managed seed files up to date where only the app has committed them and nothing is
+   * pending in them. Returns the paths it rewrote.
+   */
+  private async refreshManaged(): Promise<string[]> {
+    if (!(await this.identityEra())) return [];
+    const wanted = new Map<string, Buffer | string>();
+    for (const skill of MANAGED_SKILLS) {
+      const dir = `.claude/skills/${skill}`;
+      if (!(await exists(path.join(SEED_DIR, dir)))) continue;
+      const walk = async (rel: string): Promise<void> => {
+        for (const e of await readdir(path.join(SEED_DIR, rel), { withFileTypes: true })) {
+          const child = `${rel}/${e.name}`;
+          if (e.isDirectory()) await walk(child);
+          else wanted.set(child, await readFile(path.join(SEED_DIR, child)));
+        }
+      };
+      await walk(dir);
+    }
+    for (const rel of MANAGED_FILES) if (rel === 'theme/brand.ts') wanted.set(rel, THEME_TS());
+    const out: string[] = [];
+    for (const [rel, content] of wanted) {
+      const file = path.join(this.root, rel);
+      const have = await readFile(file).catch(() => null);
+      if (!have || have.equals(Buffer.from(content))) continue;
+      if (await this.git(['status', '--porcelain', '--', rel])) continue;
+      const subjects = (await this.git(['log', '--format=%s', '--', rel])).split('\n').filter(Boolean);
+      if (!subjects.length || subjects.some((x) => !SEED_COMMITS.has(x))) continue;
+      await writeFile(file, content);
+      out.push(rel);
+    }
+    return out;
+  }
+
+  /** Adds the identity and explainer skills to an older CLAUDE.md's skills list. */
+  private async addSkillsToClaudeMd(): Promise<boolean> {
+    if (!(await this.identityEra())) return false;
+    const file = path.join(this.root, 'CLAUDE.md');
+    const text = await readFile(file, 'utf8').catch(() => null);
+    if (!text || text.includes('choreo-labs-demo-video-identity')) return false;
+    const anchor = '  - `overlay-authoring`: writing overlay components.\n';
+    if (!text.includes(anchor)) return false;
+    const lines = WORKSPACE_CLAUDE_MD.split('\n');
+    const start = lines.findIndex((l) => l.includes('`choreo-labs-demo-video-identity`'));
+    let end = start + 1;
+    while (lines[end]?.startsWith('    ')) end++;
+    const identity = `${lines.slice(start, end).join('\n')}\n`;
+    const explainer = text.includes('`explainer-authoring`')
+      ? ''
+      : '  - `explainer-authoring`: writing and placing explainer scenes.\n';
+    await writeFile(file, text.replace(anchor, `${identity}${anchor}${explainer}`));
+    return true;
   }
 
   /**

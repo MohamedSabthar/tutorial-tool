@@ -29,7 +29,11 @@ is the brief.
   - \`tutorial-authoring\`: planning steps, writing \`script.spec.ts\` with \`tut\`, pacing, narration.
   - \`skill-maintenance\`: when to research the UI and how to update product skills.
   - \`vscode-platform\`: generic VS Code workbench automation.
+  - \`choreo-labs-demo-video-identity\`: marketing's motion identity for every video: the rules
+    (SKILL.md), exact values (\`reference/tokens.json\`) and which built-in draws each animation
+    (\`reference/components.md\`). Plan every overlay, explainer beat and transition against it.
   - \`overlay-authoring\`: writing overlay components.
+  - \`explainer-authoring\`: writing and placing explainer scenes.
   - One folder per product (e.g. \`wso2-integrator\`, the integrator) with page objects in \`pages/\` and
     verified flows in \`components/\`.
 - Build scripts from the product skill's page objects. Research the live UI only when a dry run
@@ -39,6 +43,9 @@ is the brief.
   tutorial in the sections below. Keep entries short and deduplicated.
 
 ## Conventions
+- Video look: the demo-video identity. One ground (Mist or Blackout), Sora, Cobalt for what
+  matters, signal orange only as a small dot or rule, nothing under 24 px, 7% margins, the
+  bottom 15% left to captions, one pointer per target. The checks enforce it.
 - Narration: sentence case, second person ("you"), about 150 words per minute.
 - Hold about 0.6–1 s after each click before the next action; 1–1.5 s after big screen changes.
 - Step ids \`s1\`, \`s2\`, … in order; step titles are short imperative sentences.
@@ -99,29 +106,6 @@ export const PRODUCTS = {
 export const PRONUNCIATIONS = {
   pronunciations: [{ term: 'WSO2', say: 'W S O two' }],
 };
-
-export const THEME_TS = `/** Choreo Labs brand tokens for overlays and explainer scenes (mirrors @studio/overlay-sdk theme). */
-export const theme = {
-  color: {
-    midnight: '#050A1C',
-    blue: '#1F4FFF',
-    blueLight: '#3D8BFF',
-    orange: '#FF4600',
-    orangeBright: '#FF2E00',
-    navy: '#050A1C',
-    navy900: '#02050F',
-    white: '#FFFFFF',
-    gray50: '#F4F6FA',
-    gray300: '#D7DBE4',
-    ink: '#0B1633',
-    steel: '#5B6173',
-  },
-  font: { sans: 'Sora, sans-serif', mono: 'JetBrains Mono, monospace' },
-  radius: 14,
-  ease: { out: 'power3.out', pop: 'back.out(1.6)', inOut: 'power2.inOut' },
-  duration: { fast: 0.14, base: 0.24, enter: 0.3, exit: 0.2 },
-} as const;
-`;
 
 export const README_KEEP = (what: string) => `# ${what}\n\nManaged by Tutorial Studio.\n`;
 

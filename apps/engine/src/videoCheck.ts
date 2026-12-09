@@ -2,6 +2,7 @@ import { buildTimeMap, voiceSpans, type RecorderEvent, type Timeline } from '@st
 import { contactSheet } from './overlayCheck';
 import { CUE_TOLERANCE, leftoversLine } from './pace';
 import type { HeadlessStage } from './render';
+import { closingIssue, frameIssues, timelineIssues } from './guidelineCheck';
 
 /** The longest caption line a viewer reads comfortably, and the shortest time it's on screen. */
 const CAPTION_CHARS = 42;
@@ -114,10 +115,29 @@ export async function checkVideo(opts: {
     frames.push({ t: Math.max(at, end - 0.3), label: `${s.id} end` });
   }
   frames.sort((a, b) => a.t - b.t);
+  // The demo-video identity's checklist: the timeline rules, then what the frames show.
+  issues.push(...timelineIssues(tl));
+  const closing = closingIssue(tl);
+  if (closing) issues.push(closing);
   const rendered = await opts.stage.render(
     opts.slug,
     frames.map((f) => f.t),
+    undefined,
+    '*',
   );
+  const kinds = new Map<string, { component: string; scene: boolean }>([
+    ...tl.overlays.map((o) => [o.id, { component: o.component, scene: false }] as const),
+    ...tl.scenes
+      .filter((s) => s.kind === 'explainer')
+      .map((s) => [s.id, { component: (s as { component: string }).component, scene: true }] as const),
+  ]);
+  const ids = new Set(rendered.flatMap((r) => Object.keys(r.audit ?? {})));
+  for (const id of ids) {
+    const k = kinds.get(id);
+    if (k)
+      for (const msg of frameIssues(rendered, id, k.component, k.scene))
+        issues.push(`${k.component.replace(/^core:/, '')} ${id} ${msg}`);
+  }
   for (const [i, r] of rendered.entries())
     for (const [id, message] of Object.entries(r.errors))
       issues.push(`at ${fmt(frames[i]!.t)}: ${id} failed to render: ${message}`);

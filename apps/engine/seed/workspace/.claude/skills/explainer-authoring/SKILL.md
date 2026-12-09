@@ -1,6 +1,6 @@
 ---
 name: explainer-authoring
-description: How to write and place animated explainer scenes (full-frame motion graphics with their own narration, inserted between recorded steps) - reuse first, SceneFrame, beats tied to the narration, the built-in scenes, recorded frames, and checking the result. Read before creating or editing anything under scenes/ or projects/*/scenes/, or adding an explainer scene to the timeline.
+description: How to write and place animated explainer scenes (full-frame motion graphics with their own narration, inserted between recorded steps) - reuse first, the ten built-in patterns, beats tied to the narration, the diagram kit, the demo-video identity's look, recorded frames, and checking the result. Read before creating or editing anything under scenes/ or projects/*/scenes/, or adding an explainer scene to the timeline.
 ---
 
 # Explainer scenes
@@ -58,49 +58,84 @@ is a new scene file, and the built-ins below are only parts you may use inside i
 ```tsx
 import { z } from 'zod';
 import {
-  SceneFrame,
-  sceneType,
-  tween,
+  DiagramBox,
+  DiagramLine,
+  DiagramLines,
+  route,
   useBeat,
-  useOverlayTime,
   type OverlayMeta,
   type OverlayProps,
 } from '@studio/overlay-sdk';
+import { AREA, Frame, Headline, spread, useExplainer } from '@studio/scenes-core';
 
-const Props = z.object({ path: z.string().default('/greeting') });
+const Props = z.object({
+  headline: z.string().default('A request finds its resource'),
+  stops: z.array(z.string()).default(['Listener', 'Service', 'Resource']),
+});
 type Props = z.infer<typeof Props>;
 
 export const meta: OverlayMeta = {
-  name: 'PathAnatomy',
+  name: 'RequestPath',
   kind: 'scene',
-  description: 'Splits a URL into listener, base path and resource, one part per beat',
+  description: 'A request travels listener → service → resource, one stop per beat',
   props: Props,
-  beats: ['host', 'base', 'resource'],
+  beats: ['idea', 'listener', 'service', 'resource'],
 };
 
-export default function PathAnatomy({ props }: OverlayProps<Props>) {
-  const { t } = useOverlayTime();
+export default function RequestPath({ props }: OverlayProps<Props>) {
+  const n = props.stops.length;
+  const { t, step } = useExplainer(n + 1); // step(k): beat k's time (or k/n of the scene)
   const beat = useBeat();
+  const w = 360;
+  const h = 120;
+  const xs = spread(n, w);
+  const y = (AREA.top + AREA.bottom) / 2;
+  const boxes = xs.map((x) => ({ x, y, w, h }));
   return (
-    <SceneFrame theme="choreo-dark" eyebrow="HTTP services">
-      <div style={{ fontSize: sceneType.title, opacity: tween(t, 0, 0.5) }}>{props.path}</div>
-      {beat.reached('base') && (
-        <div style={{ opacity: tween(t, beat.at('base'), beat.at('base') + 0.4) }}>…</div>
-      )}
-    </SceneFrame>
+    <Frame>
+      <Headline text={props.headline} t={t} at={step(0)} />
+      <DiagramLines>
+        {boxes.slice(1).map((b, i) => (
+          <DiagramLine key={i} points={route(boxes[i]!, b)} t={t} at={step(i + 1) + 0.3} arrow />
+        ))}
+      </DiagramLines>
+      {boxes.map((b, i) => (
+        <DiagramBox key={i} rect={b} label={props.stops[i]} t={t} at={step(i + 1)}
+          lit={beat.index === i + 1 ? 1 : 0} />
+      ))}
+    </Frame>
   );
 }
 ```
 
-- `<SceneFrame theme="choreo-dark" | "choreo-light">` draws the backdrop, the orange edge accent,
-  the Choreo Labs logo in the footer and an 84 px safe area (the old `wso2-dark` / `wso2-light`
-  names still load); lay content out inside it. `sceneType` is the type scale
-  (display 76, title 56, heading 40, body 30, caption 22); `scenePalette(theme)` its colours.
-- `tween(t, a, b)` is an eased 0..1 between two times, for styles computed from time.
+- `Frame` is the scene's root: full frame, Sora, ink on the video's ground (the stage paints the
+  ground: Mist or Blackout, one for the whole video). `<SceneFrame>` without a `theme` does the
+  same and lays its children out inside the 7% margins.
+- `AREA` is where content goes: inside the 134 px margins, below the headline, above the
+  caption zone. `spread(n, w)` and `stack(n, h, cy, gap)` place boxes evenly in it.
+- `Headline` states the idea in the shortest sentence (top left, line + blur, `fitTitle`).
+- `useExplainer(n)` gives `{ t, duration, colors, step }`; `useBeat()` gives
+  `{ current, index, progress, since, at(id), reached(id) }`.
+- `typed(text, t, at, end)` and `streamed(text, t, at, end)` type a line or stream a reply,
+  finishing by `end`.
 - `<RecordingFrame time={takeSeconds} style={...} />` (or `useRecordingFrame(time)` for a three.js
   texture) brings a recorded frame into the scene, e.g. the product screen shrinking into a box.
 - Same determinism rules as overlays: no clocks, randomness, timers, network or CSS animation.
-- Imports: as for overlays, plus `@studio/scenes-core` (the built-ins).
+- Imports: as for overlays, plus `@studio/scenes-core` (the built-ins and the pieces above).
+
+### The diagram kit (`@studio/overlay-sdk`)
+
+| Piece | What it draws |
+| --- | --- |
+| `DiagramBox({rect, label, t, at, lit, dim})` | A box with a name only (20 px padding), rising in when its line arrives; `lit` 0..1 lights it Cobalt, `dim` steps it back |
+| `route(a, b, {turnX, turnY, offset})` | Points for a straight line between two boxes: horizontal and vertical runs with rounded corners, touching both edges |
+| `DiagramLine({points, t, at, arrow, live, pulse})` | The line drawing in (12 frames); the arrowhead is drawn with it; `live: [from, to]` runs dashes only while active; `pulse` sends a dot along it |
+| `DiagramLines` | The SVG layer the lines go in (put it before the boxes) |
+| `cameraAt(t, keys)` | A camera focus move over the diagram: `[{at, x, y, zoom}]` on the move ease |
+
+Rules from the kit: lines are straight (horizontal or vertical) with rounded corners; two-way
+is two parallel lines (`offset`), never a double-headed arrow; lines that share a source share
+a trunk; nothing floats: a box appears when its line reaches it.
 
 ## Designed scenes
 
@@ -116,11 +151,13 @@ start from the idea, not from a template.
    grows, a record splitting into fields, a before/after, a stack of layers, code next to what it
    does. Use built-ins (`@studio/scenes-core`) and `RecordingFrame` as parts where they help.
 4. **Write it** as `<Name>.tsx` (PascalCase, named after the idea, e.g. `ContactMapping`) with the
-   module contract above, inside `SceneFrame`, using `sceneType`, `scenePalette` and the Look
-   below. Keep it a pure function of time.
-5. **Check it** with `check_scene` after every change and fix what the frames show: overlapping
-   text, anything outside the safe area, a beat where nothing changes, more than ~12 words on
-   screen.
+   module contract above: `Frame`, `Headline`, the diagram kit, `MotionText`, and the Look
+   below. Plan each beat against the identity skill (which of its ten patterns it is closest to,
+   which text motion, which ease). Keep it a pure function of time.
+5. **Check it** with `check_scene` after every change and fix every problem, including the
+   `guideline` ones (text under 24 px, orange text, outside the margins, in the caption zone),
+   and what the frames show: overlapping text, a beat where nothing changes, more than ~12 words
+   on screen.
 
 Where to put it:
 
@@ -132,23 +169,26 @@ Where to put it:
 - A scene good enough for other tutorials is promoted to the library from the Studio; don't copy
   it into `scenes/` yourself.
 
-## Look
+## Look (the demo-video identity)
 
-Follow choreolabs.com (about 80%): `SceneFrame` already paints flat midnight with a faint dot grid
-and a soft blue glow; don't add your own backdrop or line grids.
+Read the `choreo-labs-demo-video-identity` skill first: SKILL.md for the rules,
+`reference/tokens.json` for exact values, `reference/components.md` for the built-ins. For
+explainers that means:
 
-- **Headings:** `<SceneRule />` (short orange bar) then the title in `sceneTitleStyle` (Sora 600,
-  −0.04em, tight leading). No trailing full stop. Small labels use `sceneEyebrowStyle` (uppercase).
-- **Cards and diagram nodes:** `p.node` fill, 1–1.5 px `p.line` / `p.nodeLine` hairline, radius 18,
-  a small blue status dot. A lit card or row: `background: \`${p.litFill}, ${p.node}\``, border
-  `p.litLine`. Numbers (`01`, `02`) in Sora 600, `p.number`, no pill.
-- **Colour roles:** blue (`p.accent`, `p.number`) for structure and what's been covered; orange
-  (`p.signal`, `p.signalGlow`) only for what's happening right now: the current node, the moving
-  request, the active path. Body text `p.muted`, labels `p.dim`. Wires `p.wire`, 1.5 px.
-- **Use orange here and there, as choreolabs.com does** (not only for the moving dot): the card
-  the narration is on gets the blue lit fill plus `border: 1.5px solid ${p.nowBorder}` and
-  `boxShadow: p.nowShadow` (orange edge and under-glow); the path already travelled is orange; a
-  progress axis or connector is orange up to the current step; column grids get small orange
-  corner ticks; the closing result is an orange pill (`p.resultFill`, text `p.resultInk`).
-- Sentence case, one idea per beat, no more than ~12 words on screen per beat.
+- **Flat ground:** the video's Mist or Blackout, nothing else behind the content: no dot grid,
+  glow, gradient, texture or frame. No eyebrow, footer or logo in an explainer.
+- **Colours** from `useGround().colors`: boxes `card` with a `line` edge, text `ink` and
+  `muted`, what the narration is on `accent` (Cobalt) or `soft`. Signal orange is never text or
+  a fill: at most one small dot or rule in a frame.
+- **Type:** Sora 400 and 600, sentence case, no full stop on a headline. Headline 88 px or the
+  `fitTitle` ladder; box names 30–40 px; **nothing under 24 px**.
+- **Space:** 134 px side margins, 54 px top, 20 px padding in boxes, gaps of 32 / 32 / 12. Keep
+  the bottom 15% (from y 918) free for the captions.
+- **Motion:** arrive on `ease.enter`, leave on `ease.exit`, camera moves on `ease.move`; text with
+  `MotionText` (line + blur for headlines, word by word for a short title, line push for
+  labels). No pop, bounce, spin or drift; every move ends on whole pixels.
+- **One idea per beat**, one thing changing at a time, no more than ~12 words on screen per beat.
 - Use `ChoreoLogo` / `ChoreoMark` from the SDK for the logo; never type the company name as a logo.
+
+The old look's helpers (`SceneRule`, `sceneEyebrowStyle`, `scenePalette().signal`, orange
+`nowBorder`) are kept so older scenes still load. Don't use them in new scenes.

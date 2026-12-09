@@ -1,6 +1,6 @@
 ---
 name: overlay-authoring
-description: How to write an overlay component (React + GSAP + optional React Three Fiber) for Tutorial Studio - the module contract, SDK hooks, determinism rules, Choreo Labs motion and theme, and reuse-first. Read before creating or editing any file under overlays/ or projects/*/overlays/.
+description: How to write an overlay component (React, optional GSAP or React Three Fiber) for Tutorial Studio - reuse-first, the module contract, SDK hooks, determinism rules, and the Choreo Labs demo-video identity (ground colours, eases, text motion, sizes, margins). Read before creating or editing any file under overlays/ or projects/*/overlays/.
 ---
 
 # Writing overlay components
@@ -11,7 +11,9 @@ time range, an optional anchor (a step's target) and props.
 
 ## Reuse first
 
-1. `list_overlays` shows core, workspace and project components with their prop schemas.
+1. `list_overlays` shows core, workspace and project components with their prop schemas. The
+   identity skill's `reference/components.md` maps every animation in marketing's kit to the
+   built-in that draws it (pointers, callouts, step pins, chat views, name card…).
 2. Prefer a core overlay with different props, then a workspace one. Write a new component only
    when none fits. New components go in `projects/<slug>/overlays/<Name>.tsx`; the retrospective
    may promote good ones to the shared `overlays/` library.
@@ -23,49 +25,56 @@ time range, an optional anchor (a step's target) and props.
 import { z } from 'zod';
 import {
   DomLayer,
-  theme,
+  ease,
+  MotionText,
+  px,
+  segment,
   useAnchor,
-  useGsap,
+  useGround,
+  useOverlayTime,
+  videoTheme,
   type OverlayMeta,
   type OverlayProps,
 } from '@studio/overlay-sdk';
 
 const Props = z.object({
-  title: z.string(),
-  accent: z.enum(['orange', 'steel']).default('orange'),
+  /** Four words at most. */
+  title: z.string().default('Port 9090'),
 });
 type Props = z.infer<typeof Props>;
 
 export const meta: OverlayMeta = {
   name: 'StepBadge',
-  description: 'A numbered badge that pops in next to the step target', // shown in the library
+  description: 'A label that rises in beside the step target', // shown in the library
   props: Props, // validates instances and drives the inspector form
   defaultDuration: 3,
 };
 
-export default function StepBadge({ props, duration }: OverlayProps<Props>) {
+export default function StepBadge({ props }: OverlayProps<Props>) {
+  const { t, duration } = useOverlayTime();
+  const { colors } = useGround(); // the video's ground: Mist (light) or Blackout (dark)
   const anchor = useAnchor(); // target box in stage px, or null when not anchored
-  const scope = useGsap(
-    (tl) => {
-      tl.from('.badge', {
-        autoAlpha: 0,
-        scale: 0.8,
-        duration: theme.duration.enter,
-        ease: theme.ease.pop,
-      }).to('.badge', { autoAlpha: 0, duration: theme.duration.exit }, duration - theme.duration.exit);
-    },
-    [props.title],
-  );
   if (!anchor) return null;
+  const pi = segment(t, 0, 0.5); // enter ease by default
+  const po = segment(t, duration - 0.38, 0.38, ease.exit); // ends exactly at `duration`
   return (
     <DomLayer follow>
-      <div ref={scope}>
-        <div
-          className="badge"
-          style={{ position: 'absolute', left: anchor.x + anchor.w + 16, top: anchor.y }}
-        >
-          {props.title}
-        </div>
+      <div
+        style={{
+          position: 'absolute',
+          left: px(anchor.x + anchor.w + 16),
+          top: px(anchor.y),
+          padding: 20,
+          borderRadius: 19,
+          background: colors.card,
+          boxShadow: `0 19px 50px ${colors.shadow}`,
+          opacity: pi * (1 - po),
+          transform: `translateY(${px((1 - pi) * 10)}px)`,
+          fontFamily: videoTheme.font.sans,
+        }}
+      >
+        <MotionText t={t} lines={[props.title]} mode="line" at={0.15} outAt={duration - 0.38}
+          style={{ fontSize: 30, fontWeight: 600, color: colors.ink }} />
       </div>
     </DomLayer>
   );
@@ -80,51 +89,76 @@ export default function StepBadge({ props, duration }: OverlayProps<Props>) {
 
 ## SDK
 
-| Import                                            | Use                                                                                                                   |
-| ------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| `useOverlayTime()`                                | `{ t, progress, duration, global }`: seconds into the instance, 0..1, its length, tutorial time                       |
-| `useAnchor()`                                     | The anchored step target as `{ x, y, w, h }` in stage px (null if unanchored)                                         |
-| `useGsap((tl) => …, deps)`                        | A paused GSAP timeline the stage seeks to `t`. Returns a ref for the scope element; class selectors resolve inside it |
-| `<DomLayer follow>`                               | Absolutely positioned DOM over the stage. `follow` moves with the camera (zooms)                                      |
-| `<ThreeLayer>`                                    | R3F content in the shared scene (glows, particles, 3D arrows). Use `useStageToScene()` to place it                    |
-| `useStageSize()`, `useCamera()`, `useRecording()` | Stage size (1920×1080), camera state, recorded events                                                                 |
-| `theme`                                           | Choreo Labs colours, fonts, radius, shadow, eases and durations                                                       |
+| Import | Use |
+| --- | --- |
+| `useOverlayTime()` | `{ t, progress, duration, global }`: seconds into the instance, 0..1, its length, tutorial time |
+| `useAnchor()` | The anchored step target as `{ x, y, w, h }` in stage px (null if unanchored) |
+| `useGround()` | `{ ground, colors }`: `ground`, `card`, `ink`, `muted`, `line`, `accent` (Cobalt), `soft`, `shadow` for the video's ground. Never hard-code colours |
+| `segment(t, at, dur, ease?)` | Eased progress 0 → 1 of a move from `at` lasting `dur` (enter ease unless given) |
+| `ease.enter` / `.exit` / `.move` / `.settle` | The kit's four eases as functions (GSAP takes them too: `ease: ease.enter`) |
+| `MotionText` | The kit's text motion: `mode` `line` (push), `blur`, `word` (word by word), `soft` (rise) |
+| `fitTitle(text)` | Title size from the 142 / 120 / 96 ladder, balanced lines, no lone last word |
+| `layout`, `POINTER`, `CAPTION`, `RECORDING_CARD` | Margins, gaps and padding; pointer timings; caption box; the recording card |
+| `px(v)` | Whole pixels: every final position and size |
+| `<DomLayer follow>` | Absolutely positioned DOM over the stage. `follow` moves with the camera (zooms) |
+| `<ThreeLayer>` | R3F content in the shared scene. Use `useStageToScene()` to place it |
+| `useStageSize()`, `useCamera()`, `useRecording()` | Stage size (1920×1080), camera state, recorded events |
+| `videoTheme` | Sora, the weights (400 and 600), tracking, `onAccent` (text on Cobalt) |
+| `useGsap((tl) => …, deps)` | Optional: a paused GSAP timeline the stage seeks to `t`; use the kit eases in it |
+
+`theme` (midnight, orange, GSAP ease names) is the old look, kept so saved overlays still load.
+Don't use it in new work.
 
 ## Determinism (required)
 
 Export renders frames one at a time in a headless browser, so a component must look the same
 every time it is drawn at the same `t`:
 
-- Animate only through `useGsap` (or values computed from `useOverlayTime()`).
+- Animate only with values computed from `useOverlayTime()` (`segment`, `MotionText`), or through `useGsap`.
 - No CSS transitions or animations, no `setTimeout`/`setInterval`, no `requestAnimationFrame`.
 - No `Math.random()` (derive variation from props or the instance id), no `Date.now()`.
-- No network requests or external assets; fonts come from the theme.
+- No network requests or external assets; Sora is bundled (`videoTheme.font.sans`).
 
 ## Check your work (required)
 
 After writing or editing a component, run `check_overlay({"file": "overlays/<Name>.tsx"})` (paths
 are relative to the project, or `overlays/…` at the workspace root for shared ones). It:
 
-1. type-checks the file, 2. lints it for the determinism rules above, 3. bundles it,
+1. type-checks the file, lints it for the determinism rules above, and bundles it,
 2. renders it in the tutorial (its first instance, or a test instance with default props on the
    first step) at its start, 25%, 50%, 75%, end and just after, with the recording and camera,
 3. renders one moment twice to prove the frame depends only on time and props,
+4. measures the rendered text against the identity's checklist (see below),
 
 and returns the problems plus a contact sheet. Look at the sheet: is it beside its anchor and not
 covering it, readable, inside the frame at every zoom, entering and leaving cleanly? Fix every
 problem and run it again until it passes. `times` checks specific output times; `instanceId` picks
 an instance. `capture_frame` shows the recording only; `check_overlay` shows the composited frame.
 
-## Motion and look (Choreo Labs)
+## Motion and look (the demo-video identity)
 
-- Colours from `theme.color`: orange for the action or call to action (it stands out against the
-  blue VS Code UI), `midnight` for text panels, `blue` for large brand graphics, `steel` for
-  secondary marks. White text on orange, blue and midnight. (`navy` still works; it is midnight.)
-- Sora for text (`theme.font.sans`), JetBrains Mono for code and paths. Sentence case.
-- Cards and panels on the recording follow choreolabs.com: midnight `rgba(5,10,28,0.92)`, 1 px
-  `rgba(255,255,255,0.1)` border, radius 18, an orange rule (40–54 × 3–4 px) above the title,
-  titles Sora 600 at −0.03…−0.04em, body text `theme.color.steelLight`, uppercase eyebrows.
-- Enter with `theme.ease.pop` or `theme.ease.out` over `theme.duration.enter`; exit faster
-  (`theme.duration.exit`) ending exactly at `duration`.
-- Text sizes on the 1920×1080 stage: 28–36 px body, 44–64 px titles. Keep 48 px from the edges.
-- Don't cover the element the step is about: place callouts beside the anchor, not on it.
+Read the `choreo-labs-demo-video-identity` skill before designing anything: its SKILL.md holds
+the rules, `reference/tokens.json` the exact values, `reference/components.md` the built-ins.
+The short version for overlays:
+
+- **Colours** from `useGround().colors` only. Cobalt (`accent`) marks what matters; white text
+  (`videoTheme.onAccent`) on a Cobalt fill, ink on cards. Signal orange is never text and never a
+  fill: at most one small dot or rule in a frame.
+- **Type:** Sora 400 for text, 600 for titles and stressed words, nothing bolder. Sentence case.
+  **Nothing under 24 px** on the 1920×1080 stage; body 28–34 px.
+- **Words:** a callout or label is four words at most. Explain in the voice-over, not on screen.
+- **Space:** 134 px side margins (7%), 54 px top and bottom, 20 px padding in boxes, gaps of
+  32 / 32 / 12. The bottom 15% (162 px) is the caption zone: keep everything else out of it.
+- **Motion:** things arrive on `ease.enter`, leave on `ease.exit` (faster, ending exactly at
+  `duration`), camera and layout moves use `ease.move`. `ease.settle` (the only overshoot) is for
+  dot numerals and step pins. No pop, bounce, spin or drift; every move ends exactly on its
+  final whole-pixel value.
+- **Text motion:** use `MotionText` (line push 0.5 s, line + blur 0.55 s, word by word 0.6 s,
+  soft rise 0.7 s) rather than fading text in by hand.
+- **Surfaces:** a card is `colors.card` with radius 19 and one soft shadow
+  (`0 19px 50px ${colors.shadow}`). No gradients, glows, glass or second shadows.
+- **Pointing:** one pointer per target at a time. Inside a zoom the click ring is the only marker.
+  Don't cover the element the step is about: place labels beside the anchor, on its empty side.
+
+`check_overlay` measures the rendered text and reports these as `guideline` problems (size,
+orange text, caption zone, frame edge, two pointers on a target, callouts over four words).

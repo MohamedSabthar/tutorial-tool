@@ -38,6 +38,20 @@ export interface RenderedFrame {
   t: number;
   png: Buffer;
   errors: Record<string, string>;
+  /** Visible text per overlay or scene id (stage px), when the render asked for an audit. */
+  audit?: Record<string, AuditText[]>;
+}
+
+/** One run of visible text on the stage (overlay-sdk `TextSample`). */
+export interface AuditText {
+  text: string;
+  size: number;
+  color: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  zoomed?: boolean;
 }
 
 export interface RenderHostOptions {
@@ -129,18 +143,24 @@ export class RenderHost {
   }
 
   /** PNG frames at output times; with `timeline`, renders that timeline instead of the saved one. */
-  async render(slug: string, times: number[], timeline?: unknown): Promise<RenderedFrame[]> {
+  async render(
+    slug: string,
+    times: number[],
+    timeline?: unknown,
+    audit?: string[] | '*',
+  ): Promise<RenderedFrame[]> {
     const page = await this.page(slug);
     const out: RenderedFrame[] = [];
     for (const t of times) {
-      const { errors } = await page.evaluate(
-        (req) => window.__studioRender!(req),
-        timeline === undefined ? { t } : { t, timeline },
-      );
+      const res = await page.evaluate((req) => window.__studioRender!(req), {
+        t,
+        ...(timeline === undefined ? {} : { timeline }),
+        ...(audit ? { audit } : {}),
+      });
       const png = await page
         .locator('[data-stage-surface]')
         .screenshot({ type: 'png', animations: 'disabled' });
-      out.push({ t, png, errors });
+      out.push({ t, png, errors: res.errors, ...(res.audit ? { audit: res.audit } : {}) });
     }
     return out;
   }
@@ -180,6 +200,10 @@ export class RenderHost {
 declare global {
   interface Window {
     __studioReady?: boolean;
-    __studioRender?: (req: { t: number; timeline?: unknown }) => Promise<{ errors: Record<string, string> }>;
+    __studioRender?: (req: {
+      t: number;
+      timeline?: unknown;
+      audit?: string[] | '*';
+    }) => Promise<{ errors: Record<string, string>; audit?: Record<string, AuditText[]> }>;
   }
 }

@@ -85,6 +85,7 @@ describe('checkVideo', () => {
       'left on screen at step end: s1: dialog: Save changes?',
       expect.stringMatching(/^caption at 0:01.00 is too long/),
       expect.stringMatching(/^caption at 0:01.00 is on screen for only 0.30 s/),
+      expect.stringMatching(/^the video ends on a recording/),
     ]);
     expect(r.frames.map((f) => f.label)).toEqual([
       's1 start',
@@ -128,6 +129,9 @@ describe('checkVideo', () => {
       events: [],
       stage: { render: async (_slug, times) => times.map((t) => ({ t, png, errors: {} })) as never },
     });
-    expect(r.issues).toEqual([expect.stringMatching(/^s2: 13\.5 s fast-forwarded after its line/)]);
+    expect(r.issues).toEqual([
+      expect.stringMatching(/^s2: 13\.5 s fast-forwarded after its line/),
+      expect.stringMatching(/^the video ends on a recording/),
+    ]);
   });
 });

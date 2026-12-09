@@ -16,9 +16,7 @@ import {
   RECORDING_CARD,
   skipAt,
   SPEED_BADGE,
-  theme,
   useCaptions,
-  useGsap,
   useGround,
   useOverlayTime,
   videoTheme,
@@ -165,57 +163,64 @@ export function NameCard({ props }: OverlayProps<NameCardProps>) {
 // TextLabel
 // ---------------------------------------------------------------------------
 
+/** Old tones: dark → ink, light → card, orange → accent (orange is never a fill). */
+const TONES = { dark: 'ink', light: 'card', orange: 'accent' } as const;
 const TextLabelProps = z.object({
   text: z.string().default('Label'),
-  x: z.number().default(96),
-  y: z.number().default(96),
-  tone: z.enum(['dark', 'light', 'orange']).default('dark'),
+  x: z.number().default(layout.margin),
+  y: z.number().default(layout.safeY),
+  tone: z.preprocess(
+    (v) => (typeof v === 'string' && v in TONES ? TONES[v as keyof typeof TONES] : v),
+    z.enum(['card', 'ink', 'accent']).default('card'),
+  ),
 });
 type TextLabelProps = z.infer<typeof TextLabelProps>;
 
 export const textLabelMeta: OverlayMeta = {
   name: 'TextLabel',
-  description: 'A short label at a fixed stage position.',
+  description:
+    'A short label (four words at most) at a fixed stage position: a card chip with ink text, an ink chip, or a Cobalt chip. Keep it inside the margins and out of the caption zone.',
   props: TextLabelProps,
   defaultDuration: 2,
 };
 
-export function TextLabel({ props, duration }: OverlayProps<TextLabelProps>) {
-  const scope = useGsap((tl) => {
-    tl.from('.label', { autoAlpha: 0, y: 8, duration: theme.duration.enter, ease: theme.ease.out }).to(
-      '.label',
-      { autoAlpha: 0, duration: theme.duration.exit },
-      duration - theme.duration.exit,
-    );
-  }, []);
+/** Fades and rises in on the enter ease, fades out on the exit ease (both whole pixels). */
+const chipIn = (t: number, duration: number) => {
+  const pi = segment(t, 0, 0.4);
+  const po = segment(t, Math.max(0.4, duration - 0.3), 0.3, ease.exit);
+  return { opacity: pi * (1 - po), transform: `translateY(${px((1 - pi) * 10)}px)` };
+};
+
+export function TextLabel({ props }: OverlayProps<TextLabelProps>) {
+  const { t, duration } = useOverlayTime();
+  const { colors } = useGround();
   const tones = {
-    dark: { bg: 'rgba(5,10,28,0.9)', fg: theme.color.white },
-    light: { bg: theme.color.white, fg: theme.color.navy },
-    orange: { bg: theme.color.orange, fg: theme.color.white },
+    card: { bg: colors.card, fg: colors.ink },
+    ink: { bg: colors.ink, fg: colors.card },
+    accent: { bg: colors.accent, fg: videoTheme.onAccent },
   };
-  const tone = tones[props.tone ?? 'dark'];
+  const tone = tones[props.tone ?? 'card'];
   return (
     <DomLayer>
-      <div ref={scope}>
-        <span
-          className="label"
-          style={{
-            position: 'absolute',
-            left: props.x ?? 96,
-            top: props.y ?? 96,
-            fontFamily: theme.font.sans,
-            fontSize: 28,
-            fontWeight: 600,
-            padding: '8px 16px',
-            borderRadius: 10,
-            background: tone.bg,
-            color: tone.fg,
-            boxShadow: theme.shadow,
-          }}
-        >
-          {props.text}
-        </span>
-      </div>
+      <span
+        style={{
+          position: 'absolute',
+          left: props.x ?? layout.margin,
+          top: props.y ?? layout.safeY,
+          fontFamily: videoTheme.font.sans,
+          fontSize: 28,
+          fontWeight: 600,
+          padding: `12px ${layout.pad}px`,
+          borderRadius: 13,
+          background: tone.bg,
+          color: tone.fg,
+          boxShadow: `0 19px 50px ${colors.shadow}`,
+          whiteSpace: 'nowrap',
+          ...chipIn(t, duration),
+        }}
+      >
+        {props.text}
+      </span>
     </DomLayer>
   );
 }
@@ -231,56 +236,49 @@ type KeystrokeProps = z.infer<typeof KeystrokeProps>;
 
 export const keystrokeMeta: OverlayMeta = {
   name: 'Keystroke',
-  description: 'Keyboard shortcut badges at the bottom of the frame.',
+  description: 'Keyboard shortcut keys, centred just above the caption zone.',
   props: KeystrokeProps,
   defaultDuration: 1.5,
 };
 
-export function Keystroke({ props, duration }: OverlayProps<KeystrokeProps>) {
-  const scope = useGsap((tl) => {
-    tl.from('.keys', { autoAlpha: 0, y: 20, duration: theme.duration.enter, ease: theme.ease.pop }).to(
-      '.keys',
-      { autoAlpha: 0, duration: theme.duration.exit },
-      duration - theme.duration.exit,
-    );
-  }, []);
+export function Keystroke({ props }: OverlayProps<KeystrokeProps>) {
+  const { t, duration } = useOverlayTime();
+  const { colors } = useGround();
   return (
     <DomLayer>
-      <div ref={scope}>
-        <div
-          className="keys"
-          style={{
-            position: 'absolute',
-            left: 0,
-            right: 0,
-            bottom: 150,
-            display: 'flex',
-            justifyContent: 'center',
-            gap: 12,
-          }}
-        >
-          {(props.keys ?? []).map((k, i) => (
-            <span
-              key={i}
-              style={{
-                minWidth: 64,
-                textAlign: 'center',
-                fontFamily: theme.font.sans,
-                fontSize: 34,
-                fontWeight: 600,
-                color: theme.color.navy,
-                background: theme.color.white,
-                border: `2px solid ${theme.color.gray300}`,
-                borderBottomWidth: 6,
-                borderRadius: 14,
-                padding: '10px 18px',
-                boxShadow: theme.shadow,
-              }}
-            >
-              {k}
-            </span>
-          ))}
-        </div>
+      <div
+        style={{
+          position: 'absolute',
+          left: 0,
+          right: 0,
+          bottom: layout.captionZone + layout.gap.box,
+          display: 'flex',
+          justifyContent: 'center',
+          gap: layout.gap.row,
+          ...chipIn(t, duration),
+        }}
+      >
+        {(props.keys ?? []).map((k, i) => (
+          <span
+            key={i}
+            style={{
+              minWidth: 64,
+              textAlign: 'center',
+              fontFamily: videoTheme.font.sans,
+              fontSize: 34,
+              fontWeight: 600,
+              color: colors.ink,
+              background: colors.card,
+              border: `2px solid ${colors.line}`,
+              borderBottomWidth: 6,
+              borderRadius: 13,
+              padding: `10px ${layout.pad}px`,
+              boxShadow: `0 19px 50px ${colors.shadow}`,
+            }}
+          >
+            {k}
+          </span>
+        ))}
       </div>
     </DomLayer>
   );

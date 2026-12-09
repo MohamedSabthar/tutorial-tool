@@ -1,4 +1,4 @@
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -45,6 +45,24 @@ describe('overlay checks', () => {
       expect.objectContaining({ stage: 'lint', line: 8, message: expect.stringMatching(/studio\/no-clock/) }),
     ]);
   }, 60_000);
+
+  // The skills' examples are what the agent copies: they must pass the checks as written.
+  it.each(['overlay-authoring', 'explainer-authoring'])(
+    'passes the %s skill example',
+    async (skill) => {
+      const md = await readFile(
+        path.resolve(import.meta.dirname, `../seed/workspace/.claude/skills/${skill}/SKILL.md`),
+        'utf8',
+      );
+      const code = /```tsx\n([\s\S]*?)```/.exec(md)?.[1];
+      expect(code).toBeTruthy();
+      const f = path.join(dir, `${skill}.tsx`);
+      await writeFile(f, code!);
+      expect(await typecheckOverlay(f)).toEqual([]);
+      expect(await lintOverlay(f)).toEqual([]);
+    },
+    60_000,
+  );
 
   it('samples the instance and just after it', () => {
     expect(sampleTimes(10, 14, 30).map((s) => [s.label, s.t])).toEqual([

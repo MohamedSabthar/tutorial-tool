@@ -139,7 +139,8 @@ export function ChatPanel({ props }: OverlayProps<ChatPanelProps>) {
                   display: 'inline-flex',
                   padding: '0.3em 0.7em',
                   borderRadius: '0.5em',
-                  font: `500 0.9em ${videoTheme.font.mono}`,
+                  // Never under 24 px, even in picture in picture (the identity's floor).
+                  font: `400 ${Math.max(24, layout.font * 0.9)}px ${videoTheme.font.mono}`,
                   color: colors.accent,
                   background: colors.soft,
                   opacity: segment(t, m.at, 0.3),

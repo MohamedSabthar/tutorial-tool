@@ -116,7 +116,7 @@ export class Explainers {
       `[Explainer · storyboard] Make an explainer scene for: "${job.brief}".${await this.where(slug, job.sceneId)} A placeholder is in the timeline, with transitions in and out.`,
       job.feedback ? `The user asked for these changes to the last storyboard:\n\n${job.feedback}` : '',
       [
-        'Follow the explainer-authoring skill. Storyboard first, nothing detailed yet:',
+        'Follow the explainer-authoring skill, and plan each beat against the choreo-labs-demo-video-identity skill (which of its ten scene patterns it is closest to, which text motion, what lights up). Storyboard first, nothing detailed yet:',
         designed
           ? `1. Design a new scene for this idea (the brief asks for designed explainers; "Designed scenes" in the explainer-authoring skill): decide what the viewer sees change on each beat, drawn for this tutorial (its names, its flow, its real request and response), not a template with new labels. It is always a new file, ${where}. Built-in scenes (@studio/scenes-core) and RecordingFrame may be parts inside it, never the explainer itself. Name the file in the approach.`
           : '1. Pick the approach: reuse a built-in or library scene where you can (list_scenes).',
@@ -141,7 +141,7 @@ export class Explainers {
         designed
           ? `1. Finish the scene file (${where}) from the approved storyboard, following "Designed scenes" in the skill, then set_explainer with it, its props, the narration (the storyboard's lines, as edited) and beats. Don't swap it for a built-in scene.`
           : `1. set_explainer with the final component, props, narration (the storyboard's lines, as edited) and beats. Write scenes/<Name>.tsx only if no built-in or library scene can show it.`,
-        `2. check_scene({"sceneId": "${job.sceneId}"}) until it passes and each beat's frame matches the storyboard.`,
+        `2. check_scene({"sceneId": "${job.sceneId}"}) until it passes (including its guideline problems: text under 24 px, orange text, outside the 7% margins, in the caption zone) and each beat's frame matches the storyboard.`,
         `3. generate_voiceover({"stepIds": ["${job.sceneId}"]}), then check_scene again (the beats now follow the voice). If the voice-over can't be generated (no voice chosen in the brief, or no ElevenLabs key), skip it: the beats follow the narration text until it is voiced. Say so in the summary.`,
         `Keep the transitions. Finish with explainer_done({"sceneId": "${job.sceneId}", "summary": "<one or two sentences>"}).`,
       ].join('\n'),
