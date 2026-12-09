@@ -202,6 +202,8 @@ describe('pointing out', () => {
     const mid = ringAt(0.3)!;
     expect(mid.rings).toHaveLength(2);
     expect(mid.rings[0]!.scale).toBeGreaterThan(mid.rings[1]!.scale);
+    // The second ring is a very faint echo of the first.
+    expect(mid.rings[1]!.opacity).toBeLessThan(r.opacity * r.echo);
     for (let u = 0; u < r.length; u += 0.02) expect(ringAt(u)!.rings.length).toBeLessThanOrEqual(2);
     // A shorter length plays the same ripple faster.
     expect(ringAt(0.15, r.length / 2)).toEqual(mid);

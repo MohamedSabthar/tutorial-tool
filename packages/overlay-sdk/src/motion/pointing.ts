@@ -10,7 +10,7 @@ export const POINTER = {
    * Click ring: a ripple at the pointer tip on every click. Two thin accent rings (`stroke` px on
    * screen, with a soft glow; never more than two) spread out `gap` seconds apart, each growing
    * from `from` to full `size` over `spread` seconds (decelerating, like water) and fading as it
-   * goes. Nothing else is drawn, so what was clicked stays readable. `length` is the whole ripple.
+   * goes; the second is a very faint echo (`echo` of the first's strength). Nothing else is drawn, so what was clicked stays readable. `length` is the whole ripple.
    */
   ring: {
     size: 96,
@@ -21,6 +21,8 @@ export const POINTER = {
     stroke: 3,
     opacity: 0.85,
     from: 0.12,
+    /** The second ring's strength against the first: a very faint echo. */
+    echo: 0.2,
   },
   /** Highlight box: draws in 6 f, then a faint fill; same padding on every side, no gap. */
   box: { stroke: 5, radius: 19, padding: 10, draw: 6 / 30, fill: 0.08, fillIn: 0.4, out: 0.3 },
@@ -88,7 +90,10 @@ export function ringAt(
     const x = (v - i * r.gap) / r.spread;
     if (x < 0 || x >= 1) continue;
     const grow = 1 - (1 - x) * (1 - x);
-    rings.push({ scale: lerp(r.from, 1, grow), opacity: r.opacity * Math.pow(1 - x, 1.3) });
+    rings.push({
+      scale: lerp(r.from, 1, grow),
+      opacity: r.opacity * (i === 0 ? 1 : r.echo) * Math.pow(1 - x, 1.3),
+    });
   }
   return { rings };
 }
