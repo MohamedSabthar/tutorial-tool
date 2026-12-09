@@ -1,10 +1,23 @@
 import { useState } from 'react';
 import type { LateCueFix, OverlayInstance, Step, Timeline, VoiceLine } from '@studio/core';
-import { Button, Glyph, IconTile, Menu, MenuItem, MenuLabel, MenuSeparator, StatusPill, type GlyphName } from '@studio/ui';
+import {
+  Button,
+  Glyph,
+  IconTile,
+  Menu,
+  MenuItem,
+  MenuLabel,
+  MenuSeparator,
+  StatusPill,
+  Switch,
+  type GlyphName,
+} from '@studio/ui';
 import { FloatPopover } from './FloatPopover';
 import type { StepSpan } from '../resolve';
 import {
   LABEL_TONES,
+  TAGS,
+  isShown,
   mmss,
   overlayIcon,
   overlayName,
@@ -92,6 +105,8 @@ export interface StepPanelProps {
   onPromote: (component: string) => void;
   onEditOverlay: (o: OverlayInstance, change: { props?: Record<string, unknown>; end?: number }, label: string) => void;
   onRemoveOverlay: (o: OverlayInstance) => void;
+  /** Shows or hides a speed-up or skipped tag, or the Hide overlay's "Hidden" tag. */
+  onShowOverlay: (o: OverlayInstance, key: 'show' | 'tag', on: boolean) => void;
   onPace: (pace: Pace['kind']) => void;
   paceBusy: boolean;
   lateCues: LateCueFix[];
@@ -233,6 +248,13 @@ export function StepPanel(p: StepPanelProps) {
                     <span className="ed-grow ed-ovrow-t">
                       <b>{overlayName(o, p.names[o.component])}</b>
                       {overlayText(o) && <small>{overlayText(o)}</small>}
+                      {!isShown(o) && (
+                        <small>
+                          <StatusPill size="sm" tone="neutral">
+                            Hidden in the video
+                          </StatusPill>
+                        </small>
+                      )}
                       {clashWith(o.id) && (
                         <small className="ed-clash">
                           <StatusPill size="sm" tone="warning">
@@ -251,6 +273,7 @@ export function StepPanel(p: StepPanelProps) {
                       onPromote={o.component.startsWith('project:') ? () => p.onPromote(o.component) : null}
                       onEdit={(c, label) => p.onEditOverlay(o, c, label)}
                       onRemove={() => p.onRemoveOverlay(o)}
+                      onShow={(key, on) => p.onShowOverlay(o, key, on)}
                     />
                   )}
                 </li>
@@ -440,14 +463,18 @@ function OverlayEditor({
   name: title,
   onEdit,
   onRemove,
+  onShow,
   onPromote,
 }: {
   o: OverlayInstance;
   name: string;
   onEdit: (change: { props?: Record<string, unknown>; end?: number }, label: string) => void;
   onRemove: () => void;
+  onShow: (key: 'show' | 'tag', on: boolean) => void;
   onPromote: (() => void) | null;
 }) {
+  // An automatic tag is hidden rather than removed: it follows the speed-up or cut it marks.
+  const autoTag = TAGS.has(o.component) && o.author === 'auto';
   const fields = textFields(o.component);
   const props = o.props as Record<string, unknown>;
   const shown = (key: string, keys?: boolean) =>
@@ -570,12 +597,34 @@ function OverlayEditor({
           ))}
         </div>
       </div>
+      {TAGS.has(o.component) && (
+        <div className="ed-field">
+          <Switch label="Show in the video" checked={isShown(o)} onChange={(on) => onShow('show', on)} />
+          <p className="ed-muted ed-s12">
+            {o.component === 'core:FastForward'
+              ? 'Hiding the tag keeps the speed-up.'
+              : 'Hiding the tag keeps the cut.'}
+          </p>
+        </div>
+      )}
+      {o.component === 'core:Blur' && (
+        <div className="ed-field">
+          <Switch
+            label="Show the “Hidden” tag"
+            checked={props.tag !== false}
+            onChange={(on) => onShow('tag', on)}
+          />
+          <p className="ed-muted ed-s12">The area stays blurred either way.</p>
+        </div>
+      )}
       {(o.anchor || o.rect) && <p className="ed-muted ed-s12">Drag it on the video to move it.</p>}
       <div className="ed-row">
-        <Button size="sm" variant="danger" onClick={onRemove}>
-          <Glyph name="trash" size={12} />
-          Remove
-        </Button>
+        {!autoTag && (
+          <Button size="sm" variant="danger" onClick={onRemove}>
+            <Glyph name="trash" size={12} />
+            Remove
+          </Button>
+        )}
         {onPromote && (
           <Button size="sm" variant="quiet" onClick={onPromote} title="Every tutorial can use it then">
             <Glyph name="upload" size={12} />

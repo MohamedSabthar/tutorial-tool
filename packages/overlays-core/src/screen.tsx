@@ -354,22 +354,24 @@ const FastForwardProps = z.object({
   /** The playback speed shown; 0 shows the badge without a number (a product wait skipped). */
   rate: z.number().min(0).default(2),
   /**
-   * Where it sits: centred near the bottom of the card (the kit's place), or the card's
-   * top-right corner when that would cover something important.
+   * Where it sits: the card's top-right corner (the default, out of the way of the product),
+   * or "canvas", centred near the bottom of the card (the kit tile's place).
    */
-  place: z.enum(['canvas', 'corner']).default('canvas'),
+  place: z.enum(['canvas', 'corner']).default('corner'),
+  /** False hides it while keeping the speed-up (the editor's "Show in the video"). */
+  show: z.boolean().default(true),
 });
 type FastForwardProps = z.infer<typeof FastForwardProps>;
 
 export const fastForwardMeta: OverlayMeta = {
   name: '2× badge',
   description:
-    'A small ink "2×" pill for stretches played faster than recorded (loading, installs, long forms), so nobody thinks it is real speed. It sits centred near the bottom of the card; use place "corner" for the card\'s top-right corner if that would cover something. The timing fit adds one wherever it speeds up action after a line.',
+    'A small ink "2×" pill for stretches played faster than recorded (loading, installs, long forms), so nobody thinks it is real speed. It sits in the card\'s top-right corner; place "canvas" centres it near the bottom of the card instead. show false hides it without changing the speed. The timing fit adds one wherever it speeds up action after a line.',
   props: FastForwardProps,
   defaultDuration: 3,
 };
 
-/** Where the speed and skip pills sit: the kit's spot, or the card's top-right corner. */
+/** Where the speed and skip pills sit: the card's top-right corner, or the kit tile's spot. */
 function pillPlace(place: 'canvas' | 'corner'): React.CSSProperties {
   return place === 'corner'
     ? {
@@ -403,7 +405,8 @@ export function FastForward({ props }: OverlayProps<FastForwardProps>) {
   const { t, duration } = useOverlayTime();
   const { colors } = useGround();
   const rate = props.rate ?? 2;
-  const at = pillPlace(props.place ?? 'canvas');
+  const at = pillPlace(props.place ?? 'corner');
+  if (props.show === false) return null;
   return (
     <DomLayer>
       <span
@@ -431,14 +434,16 @@ export function FastForward({ props }: OverlayProps<FastForwardProps>) {
 const SkipProps = z.object({
   /** Seconds of recording cut out at this point; 0 shows the label without a number. */
   seconds: z.number().min(0).default(0),
-  place: z.enum(['canvas', 'corner']).default('canvas'),
+  place: z.enum(['canvas', 'corner']).default('corner'),
+  /** False hides it while keeping the cut. */
+  show: z.boolean().default(true),
 });
 type SkipProps = z.infer<typeof SkipProps>;
 
 export const skipMeta: OverlayMeta = {
   name: 'Skipped label',
   description:
-    'Skipped label: a chip, "12 s skipped", just after a cut that removes time the viewer would notice (a wait, a retake), so nobody thinks something was hidden. Shows 1.7 s; added automatically at every cut of a second or more. Small trims get the plain dip (Cut) instead.',
+    'Skipped label: a chip, "12 s skipped", just after a cut that removes time the viewer would notice (a wait, a retake), so nobody thinks something was hidden. Shows 1.7 s in the top-right corner of the card; added automatically at every cut of a second or more (show false hides it and keeps the cut). Small trims get the plain dip (Cut) instead.',
   props: SkipProps,
   defaultDuration: POINTER.skip.show,
 };
@@ -449,7 +454,8 @@ export function Skip({ props }: OverlayProps<SkipProps>) {
   const m = skipAt(t, duration);
   const s = props.seconds ?? 0;
   const label = s >= 1 ? `${Math.round(s)} s skipped` : 'Skipped ahead';
-  const at = pillPlace(props.place ?? 'canvas');
+  const at = pillPlace(props.place ?? 'corner');
+  if (props.show === false) return null;
   return (
     <DomLayer>
       <span

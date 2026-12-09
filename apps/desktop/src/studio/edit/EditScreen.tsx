@@ -63,6 +63,8 @@ import {
   agentTarget,
   cutsOver,
   isOnScreen,
+  isShown,
+  TAGS,
   mmss,
   overlayName,
   parseKeys,
@@ -556,7 +558,24 @@ function Studio({ slug, preview }: { slug: string; preview: Preview | null }) {
       ops.push({ op: 'replace', path: `/overlays/${i}/end`, value: r2(Math.min(change.end, duration)) });
     if (ops.length) void attempt(() => be.patch(ops, label));
   }
+  /** Shows or hides a tag ("show") or the Hide overlay's "Hidden" tag ("tag"); a tag stays automatic. */
+  function showOverlay(o: OverlayInstance, key: 'show' | 'tag', on: boolean) {
+    const i = overlayIndex(o.id);
+    if (i < 0) return;
+    const name = key === 'tag' ? 'the “Hidden” tag' : overlayName(o, names[o.component]).toLowerCase();
+    void attempt(() =>
+      be.patch(
+        [{ op: 'add', path: `/overlays/${i}/props/${key}`, value: on }],
+        `${on ? 'Show' : 'Hide'} ${name}`,
+      ),
+    );
+  }
   function removeOverlay(o: OverlayInstance) {
+    // An automatic speed-up or skipped tag would come back with the next timing change: hide it.
+    if (TAGS.has(o.component) && o.author === 'auto') {
+      if (isShown(o)) showOverlay(o, 'show', false);
+      return;
+    }
     const i = overlayIndex(o.id);
     if (i < 0) return;
     const name = overlayName(o, names[o.component]);
@@ -2171,6 +2190,7 @@ function Studio({ slug, preview }: { slug: string; preview: Preview | null }) {
               onPromote={promote}
               onEditOverlay={editOverlay}
               onRemoveOverlay={removeOverlay}
+              onShowOverlay={showOverlay}
               onPace={(k) => void setPace(k)}
               paceBusy={paceBusy}
               lateCues={cues.filter((c) => c.stepId === step.id)}

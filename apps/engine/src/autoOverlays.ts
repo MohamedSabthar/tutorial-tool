@@ -185,7 +185,9 @@ export function autoOverlays(tl: Timeline, events: RecorderEvent[]): OverlayInst
     });
 
   // A badge over every stretch the timing fit fast-forwards.
-  const ff: { start: number; end: number; rate: number }[] = [];
+  // Ids name the first sped-up piece, so a tag hidden in the editor stays hidden when the
+  // timing changes elsewhere.
+  const ff: { start: number; end: number; rate: number; key: string }[] = [];
   for (const s of tm.segments) {
     if (s.segment.kind !== 'speed' || s.segment.rate < FF_RATE) continue;
     const rate = s.segment.rate <= FF_ACTION_MAX ? s.segment.rate : 0;
@@ -193,11 +195,11 @@ export function autoOverlays(tl: Timeline, events: RecorderEvent[]): OverlayInst
     if (prev && s.start - prev.end < FF_JOIN) {
       prev.end = s.end;
       prev.rate = Math.max(prev.rate, rate);
-    } else ff.push({ start: s.start, end: s.end, rate });
+    } else ff.push({ start: s.start, end: s.end, rate, key: `${s.sceneId}-${s.index}` });
   }
-  ff.filter((f) => f.end - f.start >= FF_MIN).forEach((f, i) => {
+  ff.filter((f) => f.end - f.start >= FF_MIN).forEach((f) => {
     result.push({
-      id: `auto-ff-${i + 1}`,
+      id: `auto-ff-${f.key}`,
       component: 'core:FastForward',
       start: r3(f.start),
       end: r3(f.end),
@@ -262,9 +264,17 @@ export function autoOverlays(tl: Timeline, events: RecorderEvent[]): OverlayInst
 /**
  * Replaces the timeline's automatic overlays (author "auto", id "auto-…") with fresh ones. An
  * automatic overlay the user edited keeps its id but became theirs; its fresh twin is skipped.
+ * One the user only hid (props.show false) stays automatic and comes back hidden.
  */
 export function withAutoOverlays(tl: Timeline, events: RecorderEvent[]): Timeline {
   const kept = tl.overlays.filter((o) => !(o.author === 'auto' && o.id.startsWith('auto-')));
   const taken = new Set(kept.map((o) => o.id));
-  return { ...tl, overlays: [...kept, ...autoOverlays(tl, events).filter((o) => !taken.has(o.id))] };
+  // Tags switched off in the editor ("Show in the video") stay off in the fresh set.
+  const off = new Set(
+    tl.overlays.filter((o) => o.author === 'auto' && o.props.show === false).map((o) => o.id),
+  );
+  const fresh = autoOverlays(tl, events)
+    .filter((o) => !taken.has(o.id))
+    .map((o) => (off.has(o.id) ? { ...o, props: { ...o.props, show: false } } : o));
+  return { ...tl, overlays: [...kept, ...fresh] };
 }

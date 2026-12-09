@@ -301,10 +301,11 @@ export function EditTimeline({
         data-family={overlayFamily(o)}
         data-narrow={width < 34 || undefined}
         data-sel={isSel('overlay', o.id) || undefined}
+        data-off={(o.props as Record<string, unknown>).show === false || undefined}
         style={{ left: x(t.start), width }}
         tabIndex={0}
         role="button"
-        aria-label={`${name}${words ? `: ${words}` : ''}, ${mmss(o.start)} to ${mmss(o.end)}. Arrow keys move it`}
+        aria-label={`${name}${words ? `: ${words}` : ''}${(o.props as Record<string, unknown>).show === false ? ' (hidden in the video)' : ''}, ${mmss(o.start)} to ${mmss(o.end)}. Arrow keys move it`}
         title={`${name}${words ? ` · ${words}` : ''}`}
         onPointerDown={(e) => begin(e, { kind: 'overlay', id: o.id, mode: 'move' })}
         onPointerMove={move}

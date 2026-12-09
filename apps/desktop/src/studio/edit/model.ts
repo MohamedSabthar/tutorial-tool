@@ -20,15 +20,15 @@ export const mmss = (t: number, tenths = false) => {
 };
 
 /** Overlays the pipeline draws by itself and the user doesn't edit as "things on screen". */
-const PLUMBING = new Set([
-  'core:Cursor',
-  'core:ClickRipple',
-  'core:Captions',
-  'core:Zoom',
-  'core:FastForward',
-  'core:Skip',
-  'core:Cut',
-]);
+const PLUMBING = new Set(['core:Cursor', 'core:ClickRipple', 'core:Captions', 'core:Zoom', 'core:Cut']);
+/**
+ * Tags the pipeline adds over sped-up and cut parts. They are listed under On screen so each
+ * one can be hidden or shown again without changing the speed-up or the cut.
+ */
+export const TAGS = new Set(['core:FastForward', 'core:Skip']);
+/** False when the overlay is switched off ("Show in the video"). */
+export const isShown = (o: Pick<OverlayInstance, 'props'>) =>
+  (o.props as Record<string, unknown>).show !== false;
 /** Zooms you add yourself count as on screen; the automatic ones follow the clicks (Camera). */
 export const isOnScreen = (o: Pick<OverlayInstance, 'component' | 'author'>) =>
   !PLUMBING.has(o.component) || (o.component === 'core:Zoom' && o.author !== 'auto');
@@ -39,6 +39,8 @@ const NAMES: Record<string, string> = {
   'core:TextLabel': 'Label',
   'core:Box': 'Highlight box',
   'core:Blur': 'Hide',
+  'core:FastForward': 'Speed-up tag',
+  'core:Skip': 'Skipped tag',
   'core:Callout': 'Callout',
   'core:TitleCard': 'Title',
   'core:Highlight': 'Focus',
@@ -61,6 +63,9 @@ export function overlayIcon(o: Pick<OverlayInstance, 'component'>): GlyphName {
       return 'box';
     case 'core:Blur':
       return 'hide';
+    case 'core:FastForward':
+    case 'core:Skip':
+      return 'gauge';
     case 'core:Zoom':
     case 'core:ChatView':
       return 'expand';
@@ -110,6 +115,9 @@ export function overlayText(o: OverlayInstance): string {
   const p = o.props as Record<string, unknown>;
   if (Array.isArray(p.keys)) return p.keys.join(' + ');
   if (typeof p.n === 'number') return String(p.n);
+  if (o.component === 'core:FastForward') return typeof p.rate === 'number' && p.rate ? `${p.rate}×` : '';
+  if (o.component === 'core:Skip')
+    return typeof p.seconds === 'number' && p.seconds >= 1 ? `${Math.round(p.seconds)} s skipped` : '';
   const v = p.title ?? p.text ?? p.label;
   return typeof v === 'string' ? v : '';
 }

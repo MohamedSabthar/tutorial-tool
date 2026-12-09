@@ -241,13 +241,14 @@ export class TimelineStore {
 /**
  * A user edit to an automatic overlay (move, trim, props) makes it the user's, so rebuilding the
  * automatic overlays later doesn't undo the edit. Patches that add or remove overlays are left
- * as they are (their indexes may shift).
+ * as they are (their indexes may shift). Showing or hiding one (props/show) leaves it
+ * automatic, so it keeps following the timing.
  */
 export function claimAutoOverlays(tl: Timeline, patch: TimelinePatch): TimelinePatch {
   if (patch.some((op) => op.op !== 'replace' && /^\/overlays(\/\d+)?$/.test(op.path))) return patch;
   const claimed = new Set<number>();
   for (const op of patch) {
-    const m = /^\/overlays\/(\d+)\/(?!author$)/.exec(op.path);
+    const m = /^\/overlays\/(\d+)\/(?!author$|props\/show$)/.exec(op.path);
     if (m && tl.overlays[Number(m[1])]?.author === 'auto') claimed.add(Number(m[1]));
   }
   return claimed.size

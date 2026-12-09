@@ -577,6 +577,13 @@
   background: var(--ui-warning-15);
   color: var(--ui-warning);
 }
+/* A tag switched off ("Show in the video"): still on the timeline, faded and struck through. */
+.ed-tlb[data-off] {
+  opacity: 0.45;
+}
+.ed-tlb[data-off] .ed-tlb-tx {
+  text-decoration: line-through;
+}
 .ed-tlb[data-sel] {
   outline: 2px solid var(--ui-brand);
   outline-offset: -1px;

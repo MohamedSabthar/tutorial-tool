@@ -122,6 +122,31 @@ describe('autoOverlays', () => {
     expect(claimAutoOverlays(first, [{ op: 'remove', path: '/overlays/0' }])).toHaveLength(1);
   });
 
+  it('keeps a tag hidden in the editor hidden, and automatic, when the overlays are rebuilt', () => {
+    const fast = tl([
+      { kind: 'src', from: 0, to: 10 },
+      { kind: 'speed', from: 10, to: 20, rate: 2 },
+      { kind: 'src', from: 20, to: 30 },
+    ]);
+    const first = withAutoOverlays(fast, events);
+    const i = first.overlays.findIndex((o) => o.component === 'core:FastForward');
+    const tag = first.overlays[i]!;
+    // Named after the sped-up piece, so other timing changes don't move the name.
+    expect(tag.id).toBe('auto-ff-sc-1-1');
+    const hide = [{ op: 'add' as const, path: `/overlays/${i}/props/show`, value: false }];
+    // Hiding doesn't make it the user's: it keeps following the speed-up.
+    expect(claimAutoOverlays(first, hide)).toEqual(hide);
+    const hidden = {
+      ...first,
+      overlays: first.overlays.map((o, j) => (j === i ? { ...o, props: { ...o.props, show: false } } : o)),
+    };
+    const again = withAutoOverlays(hidden, events);
+    expect(again.overlays.find((o) => o.id === tag.id)).toMatchObject({
+      author: 'auto',
+      props: { rate: 2, show: false },
+    });
+  });
+
   it('gives far-apart targets their own shots that meet, so the camera glides between them', () => {
     const far = RecorderEvent.array().parse([
       { kind: 'step-start', t: 0, stepId: 's1', title: 'One' },

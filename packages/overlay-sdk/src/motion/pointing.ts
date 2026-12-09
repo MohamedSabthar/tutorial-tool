@@ -44,7 +44,7 @@ export const POINTER = {
   hide: { blur: 14, tagIn: 10 / 30, out: 0.3 },
   /** Step pin: a numbered map pin whose point rests on the target's top edge. */
   pin: { width: 56, height: 72, font: 24, pop: 0.42, rise: 23, out: 0.3 },
-  /** 2× badge and skipped label: ink pills centred near the bottom of the card. */
+  /** 2× badge and skipped label: ink pills in the card's top-right corner. */
   badge: { font: 31, padX: 25, padY: 13, icon: 31, in: 0.2, out: 0.25 },
   skip: { in: 0.3, rise: 19, out: 0.3, show: 1.7 },
   /** Cut a part out: a short dip towards Blackout (4 f each side of the cut). */
