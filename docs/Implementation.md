@@ -131,7 +131,7 @@ This is the step-by-step build plan for the design in [`PLAN.md`](./PLAN.md). Th
   - [x] 13.10 Cleanup
 - [ ] **Phase 14: Demo video identity** (branch `video-identity`)
   - [x] 14.1 Branch, separate workspace, phase doc
-  - [ ] 14.2 Tokens, fonts and motion library
+  - [x] 14.2 Tokens, fonts and motion library
   - [ ] 14.3 Ground, recording card, camera, captions
   - [ ] 14.4 Pointing out (on the recording)
   - [ ] 14.5 Openers, closers, name card
@@ -935,7 +935,7 @@ This phase lives on the `video-identity` branch and uses its own workspace (`wor
 ### 14.2 Tokens, fonts and motion library
 - `videoTheme` (mist / blackout) replaces the midnight and orange-glow tokens in overlay-sdk `theme` and `packages/ui` `tokens`. Sora 400/600 is bundled, so export works offline.
 - `overlay-sdk/src/motion/`: the kit eases (enter, exit, move, settle), text motion (line push, line + blur, word by word, soft rise) as pure functions of time, stagger, whole-pixel snapping, `fitTitle()` (142/120/96 ladder, 62% measure, balanced breaks) and layout constants (7% margin, 20 px padding, 32/12 px gaps, 24 px minimum).
-- **Done when:** the Kit page plays the four text motions side by side.
+- **Done when:** the Video kit page (`#/video-kit`, Developer pages) shows both grounds and plays the four text motions side by side.
 
 ### 14.3 Ground, recording card, camera, captions
 - Timeline `look.ground` (`mist` default, `blackout`), set in the Studio. The recording card is 1690 × 883 at (115, 96), radius 23, 2 px border, one shadow; the recording settles into it once. No hold drift; Hold this frame (2 s freeze, 4% ease-in from the middle). Captions: Sora 400/600 34 px on a chip, 33 px from the bottom, one line of at most 42 characters.
@@ -1189,3 +1189,4 @@ Record any change from `PLAN.md` here as we build. Give each entry the date, the
 | 2026-11-18 | change | Studio: you can keep sending while the agent works (message, batch or one pin). The engine already queued them (`session.send`, `runs.begin` joins the running run); the UI no longer blocks it. The live stream keeps the whole request: messages sent mid-turn join the turn that began after the last finished one. |
 | 2026-11-18 | fix | TTS: each ElevenLabs attempt (request and body) times out after 60 s and counts as a retryable error. A request that never answered held its concurrency slot, and the cache's in-flight join made a retried `generate_voiceover` for the same lines wait on it, so voicing a 5-line explainer hung for minutes. |
 | 2026-12-08 | 14.1 | Added Phase 14, the demo video identity from marketing (`SKILL.md` and `demo-video-kit.html`), on the `video-identity` branch. The skill's `reference/` and `assets/` files were not available, so exact values come from the HTML kit. This branch uses its own workspace (`workspace-v2`, Settings key `videoIdentityWorkspace` in packaged builds), started once as an APFS-clone copy of the old one, so switching back to the earlier branch keeps its workspace and look unchanged. Components are referenced by unversioned id, so sharing a workspace would have changed how old projects render. The old design skills are not copied; the agent's product skills and lessons are | Raised: "implement these in a separate branch; don't touch anything in the project workspace"; the full kit, Mist by default as the guideline says |
+| 2026-12-09 | 14.2 | The new tokens (`grounds`, `videoTheme` in overlay-sdk `identity.ts`; `tokens.video` in ui, kept equal by a test) sit beside the old `theme` for now: overlays, scenes and the agent-written components in the workspace still import `theme`, and each moves over in its own step (14.3–14.7); the old names are retired or remapped in 14.10. Sora comes from `@fontsource/sora` (OFL) rather than the kit's embedded font, which is a subset. The motion library (`overlay-sdk/src/motion/`) ports the kit's eases and text motion exactly; `segment` and the text styles snap float residue so a finished move lands exactly on its value. "50 px between the lines" is read as the gap between the parts of a text block (tag and title), as the kit's title tool does; a title's own lines use line height 1.06. Where the kit's demo tiles differ from its written rules (its text-motion tiles use a 127 px title and an 8% margin), the rules win, as SKILL.md says. The tiles live on a new Video kit dev page rather than the app's Design kit page, which shows the app chrome | Step 14.2 |

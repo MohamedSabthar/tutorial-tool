@@ -43,6 +43,33 @@ export const tokens = {
     sans: "'Sora', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
     mono: "'JetBrains Mono', ui-monospace, monospace",
   },
+  /**
+   * The demo-video identity's grounds (Mist, Blackout) and signal orange. Mirrors
+   * `@studio/overlay-sdk` `grounds` / `videoTheme` exactly (a test keeps them equal).
+   */
+  video: {
+    mist: {
+      ground: '#EAF6FF',
+      card: '#FFFFFF',
+      ink: '#0B1633',
+      muted: '#5A6072',
+      line: '#CBD6EA',
+      accent: '#1F4FFF',
+      soft: '#DCE8FF',
+      shadow: 'rgba(11, 22, 51, 0.14)',
+    },
+    blackout: {
+      ground: '#050A1C',
+      card: '#0B1633',
+      ink: '#F4F6FA',
+      muted: '#AEB6C6',
+      line: '#23314F',
+      accent: '#3D8BFF',
+      soft: '#14224A',
+      shadow: 'rgba(0, 0, 0, 0.45)',
+    },
+    signal: '#FF4600',
+  },
   radius: { sm: 6, md: 9, lg: 14, pill: 999 },
   ease: 'cubic-bezier(0.22, 1, 0.36, 1)',
   duration: { fast: 0.14, base: 0.24 },

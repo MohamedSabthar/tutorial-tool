@@ -12,6 +12,7 @@ import { TimelinePlayground } from './pages/TimelinePlayground';
 import { EnginePage } from './pages/EnginePage';
 import { DesktopPage } from './pages/DesktopPage';
 import { KitPage } from './pages/KitPage';
+import { VideoKitPage } from './pages/VideoKitPage';
 import { WorkspacePage } from './pages/WorkspacePage';
 import { LauncherPage } from './pages/LauncherPage';
 import { RecorderPage } from './pages/RecorderPage';
@@ -90,6 +91,7 @@ const routes: DevRoute[] = [
   // Handled by <App> (the real home screen); listed so the developer shell links to it.
   { path: '/projects', step: '3.8', label: 'Projects (app home)', render: () => null },
   { path: '/voice', step: '4.1', label: 'Voice (ElevenLabs)', render: () => <VoicePage /> },
+  { path: '/video-kit', step: '14', label: 'Video kit', render: () => <VideoKitPage /> },
 ];
 
 /** Opens the real Studio screen (full window) for the reference project. */

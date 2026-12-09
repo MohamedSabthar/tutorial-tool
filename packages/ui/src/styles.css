@@ -5,7 +5,13 @@
  * from `@studio/ui`. `data-theme="dark"` on <html> switches the colour tokens; anything marked
  * `data-theme="light"` (the video stage) keeps the light values.
  */
-@import url('https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&family=Sora:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&family=JetBrains+Mono:wght@400;500&display=swap');
+/* Sora is bundled (OFL), so the video renders and exports the same offline. */
+@import '@fontsource/sora/400.css';
+@import '@fontsource/sora/500.css';
+@import '@fontsource/sora/600.css';
+@import '@fontsource/sora/700.css';
+@import '@fontsource/sora/800.css';
 
 /*
  * Kit v2 (Phase 13). The app chrome is neutral and borderless: a page, "shell" surfaces on it,
