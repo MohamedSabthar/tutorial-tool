@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { tagStyle } from './tag';
 import { captionAt, captionEmphasis, captionLineAt } from '@studio/core';
 import {
   badgeAt,
@@ -382,25 +383,6 @@ function pillPlace(place: 'canvas' | 'corner'): React.CSSProperties {
     : { left: SPEED_BADGE.x, top: SPEED_BADGE.y, transform: 'translateX(-50%)' };
 }
 
-function pillStyle(colors: { ink: string; ground: string }): React.CSSProperties {
-  const b = POINTER.badge;
-  return {
-    position: 'absolute',
-    display: 'flex',
-    alignItems: 'center',
-    gap: b.gap,
-    padding: `${b.padY}px ${b.padX}px`,
-    borderRadius: 999,
-    fontFamily: videoTheme.font.sans,
-    fontSize: b.font,
-    fontWeight: 600,
-    lineHeight: 1.2,
-    color: colors.ground,
-    background: colors.ink,
-    whiteSpace: 'nowrap',
-  };
-}
-
 export function FastForward({ props }: OverlayProps<FastForwardProps>) {
   const { t, duration } = useOverlayTime();
   const { colors } = useGround();
@@ -411,7 +393,7 @@ export function FastForward({ props }: OverlayProps<FastForwardProps>) {
     <DomLayer>
       <span
         aria-label={rate ? `Playing at ${rate} times speed` : 'Fast-forward'}
-        style={{ ...pillStyle(colors), ...at, opacity: badgeAt(t, duration) }}
+        style={{ ...tagStyle(colors), ...at, opacity: badgeAt(t, duration) }}
       >
         <svg
           width={POINTER.badge.icon}
@@ -461,7 +443,7 @@ export function Skip({ props }: OverlayProps<SkipProps>) {
       <span
         aria-label={label}
         style={{
-          ...pillStyle(colors),
+          ...tagStyle(colors),
           ...at,
           transform: `${at.transform} translateY(${px(-m.rise)}px)`,
           opacity: m.opacity,

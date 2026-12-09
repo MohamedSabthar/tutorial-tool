@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { tagStyle } from './tag';
 import {
   ARROW_ANGLE,
   arrowAt,
@@ -514,23 +515,11 @@ export function Blur({ props }: OverlayProps<BlurProps>) {
       {(props.tag ?? true) && (
         <span
           style={{
-            position: 'absolute',
+            ...tagStyle(colors),
             left: r.x + r.w + 10,
             top: r.y + r.h / 2,
             transform: `translate(${px((1 - tag) * 12)}px, -50%)`,
             opacity: tag,
-            display: 'flex',
-            alignItems: 'center',
-            gap: POINTER.badge.gap,
-            padding: `${POINTER.badge.padY}px ${POINTER.badge.padX}px`,
-            borderRadius: 999,
-            background: colors.ink,
-            color: colors.ground,
-            fontFamily: videoTheme.font.sans,
-            fontSize: POINTER.badge.font,
-            fontWeight: 600,
-            lineHeight: 1.2,
-            whiteSpace: 'nowrap',
           }}
         >
           <svg
