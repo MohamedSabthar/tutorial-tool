@@ -255,6 +255,11 @@ export const Timeline = z
     showCaptions: z.boolean().default(false),
     /** The plain, flat ground every scene sits on. */
     ground: VideoGround.default('mist'),
+    /**
+     * Hold this frame: the camera eases in 4% from the middle over each freeze of 1 s or more.
+     * Off unless the user turns it on in the editor.
+     */
+    holdZoom: z.boolean().default(false),
     /** Mouse click sounds made from the recording's clicks (preview and export). */
     sfx: SfxSettings.default({ enabled: true, volume: 0.5 }),
     annotations: z.array(Annotation).default([]),

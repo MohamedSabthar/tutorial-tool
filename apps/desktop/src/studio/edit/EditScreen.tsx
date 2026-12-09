@@ -1932,6 +1932,22 @@ function Studio({ slug, preview }: { slug: string; preview: Preview | null }) {
               <Button
                 size="sm"
                 variant="quiet"
+                aria-pressed={timeline.holdZoom}
+                title="On each freeze of a second or more, ease in 4% from the middle, then back out"
+                onClick={() =>
+                  void attempt(() =>
+                    be.patch(
+                      [{ op: 'add', path: '/holdZoom', value: !timeline.holdZoom }],
+                      timeline.holdZoom ? 'No zoom on freezes' : 'Zoom in on freezes',
+                    ),
+                  )
+                }
+              >
+                {timeline.holdZoom ? 'Freeze zoom on' : 'Freeze zoom off'}
+              </Button>
+              <Button
+                size="sm"
+                variant="quiet"
                 aria-pressed={timeline.showCaptions}
                 onClick={() =>
                   void attempt(() =>

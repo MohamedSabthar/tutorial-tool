@@ -170,7 +170,7 @@ export function resolveTimeline(tl: Timeline, _events: RecorderEvent[]): Resolve
     return { recording, explainers: out, transition };
   };
   // Settle once into the card; hold this frame (overlay-sdk `recordingMotion`).
-  const { settleAt, holdZoomAt } = recordingMotion(tm);
+  const { settleAt, holdZoomAt } = recordingMotion(tm, { holdZoom: tl.holdZoom });
   return {
     tm,
     ground: tl.ground,

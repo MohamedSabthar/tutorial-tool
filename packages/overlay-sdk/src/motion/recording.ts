@@ -17,7 +17,7 @@ export interface RecordingMotion {
    * first recording step settles), 1 in the card. Already eased.
    */
   settleAt: (t: number) => number;
-  /** The camera's extra zoom at t while a frame is held: 1 (none) up to 1.04. */
+  /** The camera's extra zoom at t while a frame is held: 1 (none) up to 1.04; always 1 when off. */
   holdZoomAt: (t: number) => number;
 }
 
@@ -27,12 +27,16 @@ export interface RecordingMotion {
  *   appears (18 frames in, over 18 frames, move ease). It never moves again on its own.
  * - Hold this frame: while the voice catches up on a still frame (a hold of 1 s or more), the
  *   camera eases in 4% from the middle, never toward the pointer, linearly over the hold; then
- *   it eases back out (0.6 s) and stops.
+ *   it eases back out (0.6 s) and stops. Only with `holdZoom` (the timeline's setting, off by
+ *   default); otherwise a hold is a plain still frame.
  */
-export function recordingMotion(tm: Pick<TimeMap, 'scenes' | 'segments'>): RecordingMotion {
+export function recordingMotion(
+  tm: Pick<TimeMap, 'scenes' | 'segments'>,
+  opts: { holdZoom?: boolean } = {},
+): RecordingMotion {
   const first = tm.scenes.find((x) => x.kind === 'recording');
   const settleAt = (t: number) => (first ? segment(t, first.start + SETTLE_AT, SETTLE_MOVE, ease.move) : 1);
-  const holds = tm.segments
+  const holds = (opts.holdZoom ? tm.segments : [])
     .filter((g) => g.segment.kind === 'hold' && g.end - g.start >= HOLD_MIN)
     .map((g) => ({ start: g.start, end: g.end }));
   const holdZoomAt = (t: number) => {

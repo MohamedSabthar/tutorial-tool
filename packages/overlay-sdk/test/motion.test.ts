@@ -172,17 +172,25 @@ describe('recording motion', () => {
     expect(recordingMotion({ scenes: [], segments: [] }).settleAt(0)).toBe(1);
   });
 
+  const held = {
+    scenes: [rec(0, 20)],
+    segments: [
+      seg('play', 0, 5),
+      seg('hold', 5, 7),
+      seg('play', 7, 9),
+      seg('hold', 9, 9.5),
+      seg('play', 9.5, 20),
+    ],
+  };
+
+  it('keeps holds as plain still frames unless the hold zoom is turned on', () => {
+    const { holdZoomAt } = recordingMotion(held);
+    expect(holdZoomAt(6)).toBe(1);
+    expect(holdZoomAt(6.999)).toBe(1);
+  });
+
   it('eases in 4% over a hold of a second or more, then eases back out and stops', () => {
-    const { holdZoomAt } = recordingMotion({
-      scenes: [rec(0, 20)],
-      segments: [
-        seg('play', 0, 5),
-        seg('hold', 5, 7),
-        seg('play', 7, 9),
-        seg('hold', 9, 9.5),
-        seg('play', 9.5, 20),
-      ],
-    });
+    const { holdZoomAt } = recordingMotion(held, { holdZoom: true });
     expect(holdZoomAt(4.9)).toBe(1);
     expect(holdZoomAt(6)).toBeCloseTo(1.02);
     expect(holdZoomAt(6.999)).toBeCloseTo(1.04, 3);
