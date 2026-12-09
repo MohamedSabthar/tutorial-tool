@@ -45,6 +45,7 @@ describe('checkVideo', () => {
         { id: 'vo-s1', owner: 's1', text: 'Open it.', start: 0.25, duration: 11 },
         { id: 'vo-s2', owner: 's2', text: 'Then save.', start: 0.25, duration: 2 },
       ],
+      showCaptions: true,
       captions: [
         {
           id: 'c1',

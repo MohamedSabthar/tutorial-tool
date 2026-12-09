@@ -252,7 +252,7 @@ export const Timeline = z
     voice: z.array(VoiceLine).default([]),
     captions: z.array(Caption).default([]),
     /** Whether captions are drawn on the video (preview and export); the cues are kept either way. */
-    showCaptions: z.boolean().default(true),
+    showCaptions: z.boolean().default(false),
     /** The plain, flat ground every scene sits on. */
     ground: VideoGround.default('mist'),
     /** Mouse click sounds made from the recording's clicks (preview and export). */
