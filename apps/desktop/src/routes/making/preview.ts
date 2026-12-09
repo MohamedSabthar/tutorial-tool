@@ -367,9 +367,9 @@ export function previewModel(base: MakingModel, kind: PreviewState, now = Date.n
           ],
           remember: true,
           cues: [
-            { stepId: 's2', word: 'role', late: 1.4, after: 'the step start', gap: 3.2, rate: 1.8, left: 0 },
-            { stepId: 's4', word: 'sum', late: 0.9, after: 'Add Tool', gap: 2.1, rate: 1.6, left: 0.05 },
-            { stepId: 's5', word: 'run', late: 2.6, after: 'Tracing', gap: 0.4, rate: null, left: 2.6 },
+            { stepId: 's2', word: 'role', late: 1.4, after: 'the step start', gap: 3.2, cut: 1.4, left: 0 },
+            { stepId: 's4', word: 'sum', late: 0.9, after: 'Add Tool', gap: 2.1, cut: 0.85, left: 0.05 },
+            { stepId: 's5', word: 'run', late: 2.6, after: 'Tracing', gap: 0.4, cut: null, left: 2.6 },
           ],
         },
         now,

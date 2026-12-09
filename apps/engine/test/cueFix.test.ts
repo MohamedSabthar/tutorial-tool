@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildTimeMap, parseTimeline, RecorderEvent } from '@studio/core';
-import { MAX_CUE_SPEED, planCueFixes } from '../src/cueFix';
+import { planCueFixes } from '../src/cueFix';
 import { busyIntervals, fitTiming } from '../src/timing';
 
 const bbox = { x: 0, y: 0, w: 10, h: 10 };
@@ -54,15 +54,17 @@ const events = RecorderEvent.array().parse([
 ]);
 
 describe('planCueFixes', () => {
-  it('speeds up the wait before a late action and freezes before the next to keep it on its word', () => {
+  it('cuts dead time before a late action and freezes before the next to keep it on its word', () => {
     const { ops, cues } = planCueFixes(events, busyIntervals(events));
     expect(cues).toHaveLength(1);
-    expect(cues[0]).toMatchObject({ stepId: 's1', word: 'Run', late: 2.5, left: expect.any(Number) });
-    expect(cues[0]!.rate).toBeGreaterThan(1);
-    expect(cues[0]!.rate).toBeLessThanOrEqual(MAX_CUE_SPEED);
+    expect(cues[0]).toMatchObject({ stepId: 's1', word: 'Run', late: 2.5, cut: 2.5 });
     expect(cues[0]!.left).toBeLessThan(0.05);
     const own = ops.get('s1')!;
-    expect(own.filter((o) => o.kind === 'speed').every((o) => o.kind === 'speed' && o.to <= 5.5)).toBe(true);
+    // Only cuts and freezes: nothing is sped up, and the cuts stay inside the dead time.
+    expect(own.every((o) => o.kind === 'cut' || o.kind === 'hold')).toBe(true);
+    const cuts = own.filter((o) => o.kind === 'cut');
+    expect(cuts.every((o) => o.to <= 5.5)).toBe(true);
+    expect(cuts.reduce((n, o) => n + o.to - o.from, 0)).toBeCloseTo(2.5, 2);
     expect(own.find((o) => o.kind === 'hold')).toMatchObject({ duration: expect.closeTo(2.5, 1) });
   });
 
@@ -73,19 +75,21 @@ describe('planCueFixes', () => {
       click(2, 1, 'Run'),
     ]);
     const { ops, cues } = planCueFixes(tight, busyIntervals(tight));
-    expect(cues).toEqual([expect.objectContaining({ word: 'Run', rate: null, left: 1 })]);
+    expect(cues).toEqual([expect.objectContaining({ word: 'Run', cut: null, left: 1 })]);
     expect(ops.size).toBe(0);
   });
 
-  it('caps the speed-up and says how late the action still is', () => {
+  it('cuts only the dead time there is and says how late the action still is', () => {
     const slow = RecorderEvent.array().parse([
       { kind: 'step-start', t: 0, stepId: 's1', title: 'One' },
       move(2.5, 2.9),
       click(3, 0.5, 'Run'),
     ]);
     const [c] = planCueFixes(slow, busyIntervals(slow)).cues;
-    expect(c!.rate).toBe(MAX_CUE_SPEED);
-    expect(c!.left).toBeGreaterThan(0.5);
+    // 2.5 s late, but only 2.4 s of dead time (less a moment at each end) before it.
+    expect(c!.cut).toBeGreaterThan(1.5);
+    expect(c!.cut).toBeLessThan(2.5);
+    expect(c!.left).toBeGreaterThan(0.1);
   });
 });
 

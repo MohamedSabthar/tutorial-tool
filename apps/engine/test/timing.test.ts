@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { buildTimeMap, parseTimeline, RecorderEvent, voiceSpans } from '@studio/core';
 import { autoOverlays } from '../src/autoOverlays';
-import { fitTiming, GRACE, MAX_SPEED, MAX_WAIT_SPEED, TAIL, WAIT_KEEP } from '../src/timing';
+import { fitTiming, GRACE, TAIL, WAIT_KEEP } from '../src/timing';
+
+const segmentsOf = (tl: ReturnType<typeof parseTimeline>) =>
+  tl.scenes[0]!.kind === 'recording' ? tl.scenes[0]!.segments : [];
 
 const take = {
   id: 'take-1',
@@ -54,7 +57,7 @@ function timeline(segments: unknown[] = [{ kind: 'src', from: 0, to: 30 }]) {
 }
 
 describe('fitTiming', () => {
-  it('holds steps whose voice is longer, fast-forwards product waits after a shorter line', () => {
+  it('holds steps whose voice is longer, cuts product waits after a shorter line down', () => {
     const tl = timeline();
     const before = voiceSpans(tl, buildTimeMap(tl));
     expect(before[0]!.end).toBeGreaterThan(10); // s1's line runs into s2
@@ -65,10 +68,13 @@ describe('fitTiming', () => {
     expect(s1!.hold).toBeCloseTo(0.25 + 12 + 0.35 - 10, 1);
     // s2 starts 0.2 s after s1's click, so its line waits until 0.6 s after it.
     expect(r.timeline.voice.find((v) => v.owner === 's2')!.start).toBeCloseTo(0.4, 3);
-    // s2: the line and a second of grace play as recorded, the wait after it is skipped over.
+    // s2: the line and a second of grace play as recorded; the wait after it is cut down to a
+    // moment at each end (no speed-up).
     const voiced = 0.4 + 3 + 0.35 + GRACE;
-    const segs = r.timeline.scenes[0]!.kind === 'recording' ? r.timeline.scenes[0]!.segments : [];
-    expect(segs).toContainEqual({ kind: 'speed', from: 10 + voiced, to: 20, rate: expect.any(Number) });
+    const segs = segmentsOf(r.timeline);
+    expect(segs.some((g) => g.kind === 'speed')).toBe(false);
+    expect(segs).toContainEqual({ kind: 'src', from: 10, to: 10 + voiced + WAIT_KEEP / 2 });
+    expect(segs.find((g) => g.kind === 'src' && g.from > 15)).toMatchObject({ from: 20 - WAIT_KEEP / 2 });
     expect(s2!.saved).toBeCloseTo(10 - voiced - WAIT_KEEP, 1);
     expect(s3).toMatchObject({ hold: 0, overrun: 0 });
 
@@ -82,20 +88,10 @@ describe('fitTiming', () => {
     expect(stepStart('s3') - spans[1]!.end).toBeLessThan(TAIL + GRACE + WAIT_KEEP + 0.1);
   });
 
-  it('saves a fit whose product waits play faster than 4× (the timeline accepts them)', () => {
-    // s2's 5 s wait after its line is played down to about WAIT_KEEP: well past 4×.
-    const r = fitTiming(timeline(), events);
-    const segs = r.timeline.scenes[0]!.kind === 'recording' ? r.timeline.scenes[0]!.segments : [];
-    const fastest = Math.max(...segs.map((s) => (s.kind === 'speed' ? s.rate : 1)));
-    expect(fastest).toBeGreaterThan(4);
-    expect(fastest).toBeLessThanOrEqual(MAX_WAIT_SPEED);
-    expect(() => parseTimeline(JSON.parse(JSON.stringify(r.timeline)))).not.toThrow();
-  });
-
-  it('fast-forwards unnarrated action after a line at 2–4× and badges it', () => {
-    // s3 keeps clicking for 8 s after its 4 s line.
+  it('never speeds anything up: unnarrated action after a line plays as recorded, with no badge', () => {
+    // s3 keeps clicking after its 4 s line.
     const busy = RecorderEvent.array().parse(
-      Array.from({ length: 17 }, (_, i) => ({
+      Array.from({ length: 15 }, (_, i) => ({
         kind: 'click',
         t: 26 + i * 0.25,
         stepId: 's3',
@@ -107,19 +103,23 @@ describe('fitTiming', () => {
     );
     const all = [...events, ...busy];
     const r = fitTiming(timeline(), all);
-    const s3 = r.steps[2]!;
-    expect(s3.speed).toBeGreaterThanOrEqual(2);
-    expect(s3.speed).toBeLessThanOrEqual(MAX_SPEED);
-    const badges = autoOverlays(r.timeline, all).filter((o) => o.component === 'core:FastForward');
-    expect(badges.some((b) => (b.props as { rate: number }).rate === s3.speed)).toBe(true);
+    expect(r.steps.every((s) => s.speed === 1)).toBe(true);
+    expect(segmentsOf(r.timeline).some((g) => g.kind === 'speed')).toBe(false);
+    // Every click is still shown, at the speed it was recorded.
+    const tm = buildTimeMap(r.timeline);
+    const shown = busy.map((e) => tm.toOutput('take-1', e.t)[0]);
+    expect(shown.every((t) => t !== undefined)).toBe(true);
+    expect(shown.at(-1)! - shown[0]!).toBeCloseTo(3.5, 2);
+    expect(autoOverlays(r.timeline, all).some((o) => o.component === 'core:FastForward')).toBe(false);
+    expect(() => parseTimeline(JSON.parse(JSON.stringify(r.timeline)))).not.toThrow();
   });
 
   it("plays a paced take's voiced part as recorded, so its clicks stay on their words", () => {
     const paced = [{ kind: 'marker' as const, t: 0, name: 'start', data: { paced: true } }, ...events];
     const r = fitTiming(timeline(), paced);
-    const segs = r.timeline.scenes[0]!.kind === 'recording' ? r.timeline.scenes[0]!.segments : [];
+    // The voiced part of s2 is shown in one piece, as recorded.
     const voicedEnd = 10 + 0.4 + 3 + 0.35 + GRACE;
-    for (const s of segs) if (s.kind === 'speed') expect(s.from).toBeGreaterThanOrEqual(voicedEnd - 1e-3);
+    expect(segmentsOf(r.timeline)).toContainEqual({ kind: 'src', from: 10, to: voicedEnd + WAIT_KEEP / 2 });
     expect(r.steps[0]!.hold).toBeGreaterThan(0);
   });
 
@@ -166,12 +166,11 @@ describe('fitTiming', () => {
     tl.voice.push({ ...line('s3', 2), id: 'vo-hand', start: 7, manual: true });
     const r = fitTiming(tl, events);
     expect(r.timeline.voice.find((v) => v.id === 'vo-hand')!.start).toBe(7);
-    // Nothing under the hand-written line is fast-forwarded: s3 needs 7 + 2 + TAIL seconds.
+    // Nothing under the hand-written line is cut: s3 needs 7 + 2 + TAIL seconds.
     const s3 = r.steps[2]!;
     expect(s3.needed).toBeCloseTo(7 + 2 + TAIL, 3);
-    const segs = r.timeline.scenes[0]!.kind === 'recording' ? r.timeline.scenes[0]!.segments : [];
-    for (const sg of segs)
-      if (sg.kind === 'speed' && sg.to > 20) expect(sg.from).toBeGreaterThanOrEqual(20 + 9);
+    const tm = buildTimeMap(r.timeline);
+    for (let t = 20; t < 29; t += 0.5) expect(tm.toOutput('take-1', t)[0]).toBeDefined();
   });
 
   it('leaves steps without a voice line alone', () => {

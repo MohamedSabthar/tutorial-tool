@@ -27,16 +27,15 @@ import { withAutoOverlays } from './autoOverlays';
 import { withCaptions } from './captions';
 import { planCueFixes, type CueOp } from './cueFix';
 
-/** Fastest unnarrated action (clicking, typing) is played after a line ends; it shows a badge. */
+/**
+ * The fit never speeds the recording up: what is shown plays as recorded, so the voice stays on
+ * what the viewer sees. Kept for the editor: the fastest speed the user may choose by hand.
+ */
 export const MAX_SPEED = 4;
-/** Seconds of silence kept at normal speed after a line before fast-forwarding starts. */
+/** Seconds of silence kept after a line before dead time starts being cut. */
 export const GRACE = 1;
-/** A product wait after a line is fast-forwarded down to about this long. */
+/** A product wait (dead time: no pointer, clicks or keys) is cut down to about this long. */
 export const WAIT_KEEP = 0.8;
-/** Fastest a product wait is played (a static screen; the export reads frames at any speed). */
-export const MAX_WAIT_SPEED = 16;
-/** Unnarrated action shorter than this after a line plays as recorded. */
-const MIN_FF = 3;
 /** Minimum gap between a click and the next line starting. */
 export const CLICK_GAP = 0.6;
 /** Silence left after a line before the next step's action. */
@@ -59,7 +58,7 @@ export interface StepFit {
   hold: number;
   /** Fastest speed applied after the line (1 = none). */
   speed: number;
-  /** Output seconds saved by fast-forwarding what runs on after the line. */
+  /** Output seconds saved by cutting dead time after the line (and before late actions). */
   saved: number;
   /** Seconds the voice still runs past the step (should be 0). */
   overrun: number;
@@ -118,16 +117,17 @@ function sinceLastAction(events: RecorderEvent[], t: number): number {
 }
 
 /**
- * Fits the recording to the voice-over, step by step. A step whose line runs longer than its
- * action gets a freeze at its end. A step whose action runs on after its line keeps the voiced
- * part as recorded (in a paced take its clicks land on their words) and GRACE seconds more, then
- * fast-forwards the rest: product waits down to about WAIT_KEEP seconds each, unnarrated action
- * at 2–4× (the automatic overlays badge it). Lines start at least CLICK_GAP after the previous
- * click. Cuts the user made (the source ranges the scene shows) are kept; earlier holds and speed
- * changes are recomputed, except on pieces edited by hand (`manual`), which stay as they are and
- * count towards their step's time. In a paced take, an action that landed after its word (the
- * product kept the script waiting) is brought onto it by speeding up the wait before it, and a
- * freeze before the next action keeps that one on its word (`planCueFixes`).
+ * Fits the recording to the voice-over, step by step, without ever speeding it up. A step whose
+ * line runs longer than its action gets a freeze at its end. A step whose action runs on after
+ * its line keeps the voiced part as recorded (in a paced take its clicks land on their words) and
+ * GRACE seconds more; after that, action plays as recorded and dead time (product waits with no
+ * pointer, clicks or keys) is cut down to about WAIT_KEEP seconds, with the identity's dip and,
+ * for a cut the viewer would notice, a "skipped" label. Lines start at least CLICK_GAP after the
+ * previous click. Cuts the user made (the source ranges the scene shows) are kept; earlier holds
+ * and automatic cuts are recomputed, except on pieces edited by hand (`manual`), which stay as
+ * they are and count towards their step's time. In a paced take, an action that landed after
+ * its word (the product kept the script waiting) is brought onto it by cutting dead time before
+ * it, and a freeze before the next action keeps that one on its word (`planCueFixes`).
  */
 export function fitTiming(tl: Timeline, events: RecorderEvent[]): FitResult {
   const before = buildTimeMap(tl).duration;
@@ -204,15 +204,13 @@ export function fitTiming(tl: Timeline, events: RecorderEvent[]): FitResult {
       const ops = (line ? (cueOps.get(step.id) ?? []) : []).filter((o) =>
         own.some(
           ({ range: [a, b], fixed }) =>
-            !fixed && (o.kind === 'speed' ? o.from >= a - 1e-6 && o.to <= b + 1e-6 : o.at >= a && o.at < b),
+            !fixed && (o.kind === 'cut' ? o.from >= a - 1e-6 && o.to <= b + 1e-6 : o.at >= a && o.at < b),
         ),
       );
-      const saved = ops.reduce(
-        (n, o) => n + (o.kind === 'speed' ? (o.to - o.from) * (1 - 1 / o.rate) : -o.duration),
-        0,
-      );
-      // What runs on after the line (and a moment of grace) is fast-forwarded. The voiced part
-      // is measured in recorded seconds, so the time the retimings save is added to it.
+      const saved = ops.reduce((n, o) => n + (o.kind === 'cut' ? o.to - o.from : -o.duration), 0);
+      // What runs on after the line (and a moment of grace) plays as recorded, with its dead time
+      // cut down. The voiced part is measured in recorded seconds, so the time the retimings
+      // save is added to it.
       const voiced = line ? needed + GRACE + saved : Infinity;
       const kept: Interval[] = [];
       const after: Interval[] = [];
@@ -231,26 +229,20 @@ export function fitTiming(tl: Timeline, events: RecorderEvent[]): FitResult {
         elapsed += b - a;
       }
       const waits = after.flatMap((r) => subtract(r, busy)).filter(([a, b]) => b - a >= MIN_IDLE);
-      const waitTotal = waits.reduce((n, [a, b]) => n + (b - a), 0);
-      const unvoiced = after.reduce((n, [a, b]) => n + (b - a), 0) - waitTotal;
-      const speed =
-        unvoiced >= MIN_FF ? Math.round(Math.min(MAX_SPEED, Math.max(2, unvoiced / 8)) * 100) / 100 : 1;
-      // A wait plays at least as fast as the action around it, so short pauses don't drag.
-      const waitRate = (len: number) => {
-        const rate = Math.max(speed, len > WAIT_KEEP * 1.5 ? len / WAIT_KEEP : 1);
-        return Math.round(Math.min(MAX_WAIT_SPEED, rate) * 100) / 100;
-      };
-      const toSegment = ([from, to]: Interval, rate: number): Segment =>
-        rate > 1
-          ? { kind: 'speed', from: r3(from), to: r3(to), rate }
-          : { kind: 'src', from: r3(from), to: r3(to) };
+      const speed = 1;
+      // A wait keeps a moment at each end (the screen settling, the next screen arriving); the
+      // dead time between is cut.
+      const half = WAIT_KEEP / 2;
+      const src = (x: number, y: number) => ({
+        range: [x, y] as Interval,
+        segment: { kind: 'src', from: r3(x), to: r3(y) } as Segment,
+      });
       const parts = [
         ...kept.flatMap((range) => retimed(range, ops)),
         ...after.flatMap((r) =>
-          splitIdle(r, waits).map((p) => ({
-            range: p.range,
-            segment: toSegment(p.range, p.idle ? waitRate(p.range[1] - p.range[0]) : speed),
-          })),
+          splitIdle(r, waits).flatMap(({ range: [a, b], idle }) =>
+            idle && b - a > WAIT_KEEP * 1.5 ? [src(a, a + half), src(b - half, b)] : [src(a, b)],
+          ),
         ),
         ...fixed,
       ]
@@ -304,12 +296,12 @@ export function fitTiming(tl: Timeline, events: RecorderEvent[]): FitResult {
   return { timeline, steps: fits, before: r3(before), after: r3(tm.duration) };
 }
 
-/** A voiced range as recorded, with the late-action retimings that fall inside it. */
+/** A voiced range as recorded, with the late-action cuts and freezes that fall inside it. */
 function retimed(range: Interval, ops: CueOp[]): { range: Interval; segment: Segment }[] {
-  const start = (o: CueOp) => (o.kind === 'speed' ? o.from : o.at);
+  const start = (o: CueOp) => (o.kind === 'cut' ? o.from : o.at);
   const inside = ops
     .filter((o) =>
-      o.kind === 'speed'
+      o.kind === 'cut'
         ? o.from >= range[0] - 1e-6 && o.to <= range[1] + 1e-6
         : o.at >= range[0] && o.at < range[1],
     )
@@ -325,10 +317,7 @@ function retimed(range: Interval, ops: CueOp[]): { range: Interval; segment: Seg
       out.push({ range: [o.at, o.at], segment: { kind: 'hold', at: r3(o.at), duration: r3(o.duration) } });
       cur = Math.max(cur, o.at);
     } else {
-      out.push({
-        range: [o.from, o.to],
-        segment: { kind: 'speed', from: r3(o.from), to: r3(o.to), rate: o.rate },
-      });
+      // Dead time cut out: nothing is shown for it.
       cur = o.to;
     }
   }

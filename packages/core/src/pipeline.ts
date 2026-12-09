@@ -76,7 +76,8 @@ export type StageRecord = z.infer<typeof StageRecord>;
 
 /**
  * A cued action of a paced take that landed after its word, and what the edit can do about it:
- * speed up the wait before it (`rate`), leaving `left` seconds late (0 when fully fixed).
+ * cut dead time (no pointer or keys) out of the wait before it (`cut` seconds), leaving `left`
+ * seconds late (0 when fully fixed). The edit never speeds the recording up.
  */
 export const LateCueFix = z.object({
   stepId: z.string(),
@@ -86,8 +87,8 @@ export const LateCueFix = z.object({
   /** The previous action in the step (or "the step start"), and how many seconds before. */
   after: z.string(),
   gap: z.number(),
-  /** Speed the wait before it plays at in the edit; null when there is no wait to speed up. */
-  rate: z.number().nullable(),
+  /** Seconds of dead time the edit cuts before it; null when there is none to cut. */
+  cut: z.number().nullable().default(null),
   /** Seconds it is still late after the edit. */
   left: z.number(),
 });

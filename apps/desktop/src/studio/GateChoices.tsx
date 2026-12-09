@@ -6,17 +6,17 @@ import type { Gate, LateCueFix } from '@studio/core';
 const SLACK = 0.15;
 
 function cueResult(c: LateCueFix): string {
-  if (c.rate === null) return 'nothing to speed up before it: stays late';
+  if (c.cut === null) return 'no waiting before it to cut: stays late';
   return c.left > SLACK
-    ? `wait before it plays ${c.rate}×: still ${c.left.toFixed(1)} s late`
-    : `wait before it plays ${c.rate}×: on its word`;
+    ? `${c.cut.toFixed(1)} s of waiting cut before it: still ${c.left.toFixed(1)} s late`
+    : `${c.cut.toFixed(1)} s of waiting cut before it: on its word`;
 }
 
 /** One line for the gate banner: how many late actions the edit can fix. */
 export function cueGateSummary(gate: Gate): string | undefined {
   const cues = gate.cues;
   if (!cues?.length) return undefined;
-  const fixed = cues.filter((c) => c.rate !== null && c.left <= SLACK).length;
+  const fixed = cues.filter((c) => c.cut !== null && c.left <= SLACK).length;
   return fixed === cues.length
     ? 'The edit can put every one on its word. Or record again with the script fixed.'
     : `The edit can put ${fixed} of ${cues.length} on their words. Recording again fixes the script first.`;
@@ -41,7 +41,7 @@ export function LateCueList({ cues }: { cues: LateCueFix[] }) {
           </span>
           <div
             style={{
-              color: c.rate !== null && c.left <= SLACK ? 'var(--ui-steel)' : 'var(--ui-gray-600)',
+              color: c.cut !== null && c.left <= SLACK ? 'var(--ui-steel)' : 'var(--ui-gray-600)',
             }}
           >
             {cueResult(c)}

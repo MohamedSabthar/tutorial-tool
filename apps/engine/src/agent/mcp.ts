@@ -10,6 +10,7 @@ import { voTools } from './tools/vo';
 import { editingTools } from './tools/editing';
 import { checkOverlayTools } from './tools/checkOverlay';
 import { checkVideoTools } from './tools/checkVideo';
+import { checkSyncTools } from './tools/checkSync';
 import { explainerTools } from './tools/insertExplainer';
 import { docTools } from './tools/doc';
 
@@ -37,6 +38,7 @@ export function studioServer(ctx: ToolContext): Record<string, McpServerConfig> 
       ...editingTools(ctx),
       ...checkOverlayTools(ctx),
       ...checkVideoTools(ctx),
+      ...checkSyncTools(ctx),
       ...explainerTools(ctx),
       ...docTools(ctx),
     ],

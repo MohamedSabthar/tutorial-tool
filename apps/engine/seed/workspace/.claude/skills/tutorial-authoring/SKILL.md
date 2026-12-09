@@ -121,20 +121,22 @@ lands as its word is spoken. So:
   for about 2.5 words a second of that.
 - A product wait inside a step: talk through it (what the product is doing) and cue the next
   action on a word spoken after the wait, or end the line before it.
-- Whatever runs on after a line is fast-forwarded in post-production, with a badge: nothing the
-  viewer needs to follow may happen there. A flow repeated on camera: narrate the first one, sum
-  up the rest in one sentence, and let them fast-forward.
+- Nothing is ever sped up in post-production: the recording plays as recorded, freezes cover a
+  line that runs longer, and only dead time (waits with nothing moving) is cut. So every action
+  on camera needs words over it. A flow repeated on camera: narrate the first one and say what
+  the rest does while it happens ("the other three are added the same way").
 
 ## Hand edits after recording
 
-Timing is the fit's job: `generate_voiceover` re-runs it, and it freezes and fast-forwards as
-needed. When the user asks for a specific change (in chat or an annotation), or a stretch of a
+Timing is the fit's job: `generate_voiceover` re-runs it, and it freezes and cuts dead time as
+needed; it never speeds anything up. When the user asks for a specific change (in chat or an annotation), or a stretch of a
 step plays with nothing said over it, edit by hand. Times are output seconds from
 `get_timeline`, which lists `pieces` (speed, freezes, `manual`), `cuts` and `voiceLines` (ids):
 
-- `edit_recording(from, to, action)`: `speed` with a `rate` (above 4× only for a static
-  screen), `normal`, `remove` (off camera; overlays and captions follow), or `auto` (hand it
-  back to the fit). `restore_cut(at)` puts a cut back.
+- `edit_recording(from, to, action)`: `remove` (off camera; overlays and captions follow),
+  `normal` (plays as recorded), `auto` (hand it back to the fit), or `speed` with a `rate`, only
+  when the user asks for that speed in so many words: never to fit or sync, because a sped-up
+  picture runs away from the voice. `restore_cut(at)` puts a cut back.
 - `freeze_frame(at, seconds)`: hold a screen while a line finishes.
 - `add_voice_line(text, at)`: narrate a stretch the step's line doesn't cover, in the narration
   style below. Footage under it plays at normal speed after the next fit.
@@ -142,8 +144,27 @@ step plays with nothing said over it, edit by hand. Times are output seconds fro
 
 `find_silences` lists every stretch with no voice, with the clicks and typing in it and hints
 (`idle`, `repeats`); `fit_timing` fits again after you add or move lines. For each stretch,
-decide like an editor: narrate what the viewer should follow, speed up what is routine or
-repeated, take idle waits and detours off camera, and leave what speaks for itself.
+decide like an editor: narrate what the viewer should follow (routine or repeated action gets a
+short line as it happens), take idle waits and detours off camera, and leave what speaks for
+itself.
+
+## Voice and picture in sync (frame by frame)
+
+After the voice-over and the fit, go through the video step by step with `check_sync`. It puts
+every click, key press and typed value next to the word that names it, says how far before (-)
+or after (+) the word it lands and what is being said at that moment, and shows the frames. An
+action belongs on its word (from just before to about half a second after it), and the screen
+the voice describes must be on screen while it is described. Fix with:
+
+- the picture runs ahead: `freeze_frame` just before the action, or move the line earlier;
+- the voice runs ahead: cut dead time before the action (`edit_recording` `remove`, between
+  actions, never through one), or move the line later;
+- a line running into the next step: freeze the end of its step, or shorten the line;
+- a cut that took what the voice describes: `restore_cut`;
+- a sped-up stretch: `normal`, then fix the timing with the moves above.
+
+Run `check_sync` again after each round and look at the frames again, until it reports the video
+in sync. Never fix sync with a speed-up.
 
 What these tools change is marked manual: the fit and voice-over regeneration keep it. Don't
 re-do routine timing by hand, and don't undo the user's manual pieces or lines unless asked.

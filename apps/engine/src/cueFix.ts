@@ -1,19 +1,19 @@
 import type { LateCueFix, RecorderEvent } from '@studio/core';
 import { CUE_TOLERANCE, lateCues } from './pace';
 
-/** Fastest the wait before a late action is played to bring it onto its word. */
-export const MAX_CUE_SPEED = 4;
-/** Event-free stretches shorter than this aren't sped up to fix a late action. */
+/** Event-free stretches shorter than this aren't cut to fix a late action. */
 const MIN_CUE_IDLE = 0.5;
+/** Dead time kept at each end of a cut wait, so the screen doesn't jump mid-move. */
+const KEEP = 0.15;
 
 type Interval = [number, number];
 
-/** A retiming of a paced take's voiced part, in take time. */
+/** A retiming of a paced take's voiced part, in take time: dead time cut out, or a freeze. */
 export type CueOp =
-  { kind: 'speed'; from: number; to: number; rate: number } | { kind: 'hold'; at: number; duration: number };
+  { kind: 'cut'; from: number; to: number } | { kind: 'hold'; at: number; duration: number };
 
 export interface CueFixPlan {
-  /** Per step: the speed-ups and freezes that put its actions back on their words. */
+  /** Per step: the cuts and freezes that put its actions back on their words. */
   ops: Map<string, CueOp[]>;
   /** Each late action and what the edit does with it. */
   cues: LateCueFix[];
@@ -37,14 +37,15 @@ function idleIn(range: Interval, busy: Interval[]): Interval[] {
 /**
  * How the edit brings a paced take's late actions onto their words. The recorder waits for each
  * cue's word, so an action can only land late, when the product kept the script waiting. Before
- * a late action, the event-free stretches since the previous action of its step (the wait) are
- * sped up, at most MAX_CUE_SPEED, until it lands on its word; the actions after it would then
- * come early, so a freeze before the next one gives the time back. `busy` is the take's busy
- * intervals (merged, in order), as the timing fit computes them.
+ * a late action, dead time (event-free stretches since the previous action of its step) is cut
+ * out, as much as it takes to land it on its word; the actions after it would then come early, so
+ * a freeze before the next one gives the time back. Nothing is sped up: what is shown plays at
+ * the speed it was recorded. `busy` is the take's busy intervals (merged, in order), as the
+ * timing fit computes them.
  */
 export function planCueFixes(events: RecorderEvent[], busy: Interval[]): CueFixPlan {
   const ops = new Map<string, CueOp[]>();
-  const fixes = new Map<RecorderEvent, { rate: number | null; left: number }>();
+  const fixes = new Map<RecorderEvent, { cut: number | null; left: number }>();
   const starts = new Map<string, number>();
   const cued = new Map<string, Extract<RecorderEvent, { kind: 'click' | 'key' }>[]>();
   for (const e of events) {
@@ -62,15 +63,21 @@ export function planCueFixes(events: RecorderEvent[], busy: Interval[]): CueFixP
       const target = d > CUE_TOLERANCE ? d : 0;
       const delta = target - shift;
       const idle = idleIn([prev, a.t], busy);
-      let rate: number | null = null;
+      let cut: number | null = null;
       if (delta > CUE_TOLERANCE) {
-        const total = idle.reduce((n, [x, y]) => n + (y - x), 0);
-        if (total > 0) {
-          rate = r2(Math.min(MAX_CUE_SPEED, total > delta ? total / (total - delta) : MAX_CUE_SPEED));
-          if (rate > 1) {
-            for (const [x, y] of idle) own.push({ kind: 'speed', from: r3(x), to: r3(y), rate });
-            shift += total - total / rate;
-          } else rate = null;
+        // Cut from the end of each dead stretch (latest first), keeping a moment at both ends.
+        let need = delta;
+        for (const [x, y] of [...idle].reverse()) {
+          const room = y - x - 2 * KEEP;
+          if (room <= 0.05 || need <= 0) continue;
+          const take = Math.min(room, need);
+          own.push({ kind: 'cut', from: r3(y - KEEP - take), to: r3(y - KEEP) });
+          need -= take;
+        }
+        const done = delta - Math.max(0, need);
+        if (done > 0.05) {
+          cut = r2(done);
+          shift += done;
         }
       } else if (delta < -CUE_TOLERANCE) {
         // An earlier action was brought forward: freeze in the gap so this one stays on its word.
@@ -78,7 +85,7 @@ export function planCueFixes(events: RecorderEvent[], busy: Interval[]): CueFixP
         own.push({ kind: 'hold', at: r3(at), duration: r3(-delta) });
         shift = target;
       }
-      if (d > CUE_TOLERANCE) fixes.set(a, { rate, left: r2(Math.max(0, d - shift)) });
+      if (d > CUE_TOLERANCE) fixes.set(a, { cut, left: r2(Math.max(0, d - shift)) });
       prev = a.t;
     }
     if (own.length) ops.set(stepId, own);
@@ -87,8 +94,8 @@ export function planCueFixes(events: RecorderEvent[], busy: Interval[]): CueFixP
   const late = lateCues(events);
   const lateEvents = events.filter((e) => fixes.has(e));
   const cues: LateCueFix[] = late.map((c, i) => {
-    const fix = fixes.get(lateEvents[i]!) ?? { rate: null, left: c.late };
-    return { ...c, rate: fix.rate, left: fix.left };
+    const fix = fixes.get(lateEvents[i]!) ?? { cut: null, left: c.late };
+    return { ...c, cut: fix.cut, left: fix.left };
   });
   return { ops, cues };
 }
@@ -96,8 +103,8 @@ export function planCueFixes(events: RecorderEvent[], busy: Interval[]): CueFixP
 /** One line per late action for the gate and the stage summary. */
 export function cueFixLine(c: LateCueFix): string {
   const head = `${c.stepId} · "${c.word}" landed ${c.late.toFixed(1)} s late, ${c.gap.toFixed(1)} s after ${c.after}`;
-  if (c.rate === null) return `${head}: nothing to speed up before it, stays late`;
+  if (c.cut === null) return `${head}: no dead time before it to cut, stays late`;
   return c.left > CUE_TOLERANCE
-    ? `${head}: the wait before it plays ${c.rate}×, still ${c.left.toFixed(1)} s late`
-    : `${head}: the wait before it plays ${c.rate}×, on its word`;
+    ? `${head}: ${c.cut.toFixed(1)} s of waiting cut before it, still ${c.left.toFixed(1)} s late`
+    : `${head}: ${c.cut.toFixed(1)} s of waiting cut before it, on its word`;
 }

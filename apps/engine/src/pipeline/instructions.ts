@@ -204,9 +204,9 @@ export function narrateInstruction(
 /** How long a line should be for its step, and what happens to the time it doesn't cover. */
 const NARRATION_LENGTH = [
   'Size every line to its step, at about 2.5 words a second:',
-  "- A line covers the step's time on camera, give or take 20%. Post-production keeps the voiced part as recorded, then fast-forwards whatever runs on after the line ends (a badge shows it), so anything the viewer should follow must happen while the line is speaking.",
-  '- A product wait inside the step (listed above): talk through it, saying what the product is doing, and put the cue of the next action on a word that comes after the wait. Or end the line before it, and the wait is fast-forwarded.',
-  '- A step that is much longer than anything worth saying (the same flow repeated, a long list of fields): narrate the first time in full and the rest in one sentence ("Add the other three tools the same way"); the rest is fast-forwarded. If it is long enough to bore even at 4×, say so in your stage_done summary: it\'s better done in the fixture or cut.',
+  "- A line covers the step's time on camera, give or take 20%. Nothing is ever sped up: post-production plays the recording as recorded, freezes where a line is longer and cuts dead time (waits with nothing moving), so every action the viewer sees must be covered by words that describe it as it happens.",
+  '- A product wait inside the step (listed above): talk through it, saying what the product is doing, and put the cue of the next action on a word that comes after the wait. Or end the line before it, and the dead part of the wait is cut.',
+  '- A step that is much longer than anything worth saying (the same flow repeated, a long list of fields): narrate the first time in full and say what the rest does as it happens ("Add the other three tools the same way"). If the rest is too long to watch at normal speed, say so in your stage_done summary: it\'s better done in the fixture or cut.',
 ].join('\n');
 
 /**
@@ -251,7 +251,7 @@ export function alignInstruction(
       'Read script.spec.ts and fit it to these timings:',
       "1. Every cue must be a word of its step's line, in order, placed on the word that names the action.",
       '2. A pointer move takes 0.2–0.75 s, typing about 14 characters a second, and the product needs time to respond: if an action depends on a screen that is still loading at its word, cue it on a later word or wait for the screen first.',
-      "3. If a line is much longer than its step's actions, add tut.hold after the action the words describe, so the screen the viewer hears about is on screen while it's described. If the actions take much longer than the line, make sure nothing important happens after the line ends without words: post-production fast-forwards it.",
+      "3. If a line is much longer than its step's actions, add tut.hold after the action the words describe, so the screen the viewer hears about is on screen while it's described. If the actions take much longer than the line, the extra actions play at normal speed with no words over them: cue them on words of the line, or flag the step in your summary. Nothing is sped up afterwards.",
       '4. A product wait (listed with its step) between two cues: put the second cue on a word that is spoken after the wait has ended, or the click lands late and the take is recorded again.',
       "Don't change the narration (it's approved) or what the script does, and don't record: the pipeline dry-runs the script to check the cues, then records.",
     ].join('\n'),
@@ -326,7 +326,8 @@ export function silenceLine(s: Silence): string {
 
 /**
  * Post-production polish: the voice-over is on and fitted, but stretches still play with no
- * voice. The agent decides, like an editor, whether each is narrated, sped up or taken off camera.
+ * voice. The agent decides, like an editor, whether each is narrated or taken off camera; nothing
+ * is sped up.
  */
 export function polishInstruction(silences: Silence[]): string {
   return [
@@ -336,11 +337,35 @@ export function polishInstruction(silences: Silence[]): string {
     [
       'Decide for each stretch what serves the viewer best, as an editor would, using the hand-edit tools (see "Hand edits after recording" in the tutorial-authoring skill). Look at frames with capture_frame when the actions alone do not tell you what the viewer sees.',
       '- Narrate it (add_voice_line) when it shows something the viewer should follow and has not seen yet. Start each line at or just before the first action it describes (times above) and say what the viewer sees happen, in the narration style of the skill, at about 2.5 words per second of the part you keep at normal speed. Several short lines read better than one long one.',
-      '- Speed it up (edit_recording "speed": 2–4× for action, up to 16× for a static screen) when it is routine: a flow already shown (repeats), scrolling, obvious fields, a product working. One short line can say what happens ("The other two tools are added the same way.").',
-      '- Take it off camera (edit_recording "remove") when nothing the viewer needs happens: an idle wait, a detour, a slip and its fix. A badge marks the cut.',
+      '- Routine action (a flow already shown, scrolling, obvious fields): narrate it briefly as it happens ("The other two tools are added the same way.") at normal speed. Never speed it up: a sped-up picture runs away from the voice.',
+      '- Take it off camera (edit_recording "remove") when nothing the viewer needs happens: an idle wait, a product working with nothing moving, a detour, a slip and its fix. Cut whole stretches, between actions, never through one. A badge marks the cut.',
       '- Leave it when it is short and the screen speaks for itself (a result appearing), or when it was edited by hand.',
     ].join('\n'),
     "Then run fit_timing and find_silences. Handle what is left once more, then stop: two rounds at most. Don't rewrite step narration or regenerate the voice-over. Your summary lists each stretch and what you did with it.",
+    done('post'),
+  ].join('\n\n');
+}
+
+/**
+ * The sync pass: the agent goes through the video step by step, frame by frame, and lines the
+ * voice-over up with the picture using freezes, cuts of dead time and moved lines. Never speed.
+ */
+export function syncInstruction(): string {
+  return [
+    '[Pipeline · voice and picture in sync]',
+    'The voice-over is on and fitted. Now make sure that, at every moment, what the voice says is what the viewer sees. Go through the video step by step, frame by frame, like an editor at the timeline.',
+    [
+      '1. Run check_sync. It lists every click, key press and typed value with the word that names it, how far before (-) or after (+) the word it lands, and what is being said at that moment, plus a contact sheet of the frames at those actions. Pass steps to see the frames of particular steps; capture_frame shows any other moment.',
+      '2. For each step, read its line against its actions and look at the frames. An action should land as its word is spoken (from just before to about half a second after it), and the screen the voice describes should be on screen while it is described.',
+      '3. Fix each problem with these, and nothing else:',
+      '   - the picture runs ahead (an action before its word, a result shown before it is mentioned): freeze_frame just before the action for as long as it is early, or move the line earlier (edit_voice_line start) if the line has room before it.',
+      '   - the voice runs ahead (the word comes and the action follows late): cut dead time before the action (edit_recording "remove" on a stretch where nothing moves, between actions, never through one), or move the line later (edit_voice_line start).',
+      '   - a line running into the next step: freeze_frame at the end of its step, or shorten the line (edit_voice_line text) if it says more than the step shows.',
+      '   - a cut that took away something the voice describes: restore_cut.',
+      '   - a sped-up stretch: edit_recording "normal", then fix the timing it leaves with the moves above. Never use "speed": a sped-up picture runs away from the voice.',
+      '4. Run check_sync again after each round of fixes, and look at the frames again. Repeat until it reports the video in sync and every frame matches its words, or nothing more can be fixed from the timeline (three rounds at most).',
+    ].join('\n'),
+    "Don't regenerate the voice-over or rewrite step narration beyond shortening a line, and don't record. A click that is too far off its word to fix from the timeline needs a new take: list it in your summary. Your summary lists what was out of sync and what you did about each.",
     done('post'),
   ].join('\n\n');
 }
@@ -358,7 +383,8 @@ export function qaInstruction(): string {
       '- a zoom that cuts off its target or moves too often: adjust or remove it',
       '- the demo-video identity (choreo-labs-demo-video-identity skill): check_video reports text under 24 px, orange text, text in the caption zone or outside the margins, two pointers on one target, callouts over four words, and a video that does not end on the end card or the outro. Fix each (fewer words, one pointer, the built-in that draws it)',
       '- voice running into the next step: run generate_voiceover again (unchanged lines come from the cache, and it re-runs the timing fit)',
-      '- stretches with no voice (find_silences lists them): narrate, speed up or cut each, as an editor would (add_voice_line, edit_recording), then fit_timing',
+      '- stretches with no voice (find_silences lists them): narrate or cut each, as an editor would (add_voice_line, edit_recording "remove"), then fit_timing. Never speed the recording up',
+      '- voice and picture out of sync: run check_sync and fix as the sync pass does (freeze_frame, edit_voice_line, edit_recording "remove")',
       "Things you can't fix from the timeline (an error dialog in the recording, a click off its word, a wrong screen) need a new take or a script change: don't record, list them in your summary for the user.",
     ].join('\n'),
     'When check_video reports nothing you can fix, finish. Your summary is the QA report: what you checked, what you fixed, and what is left for the user.',

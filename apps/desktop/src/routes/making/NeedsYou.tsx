@@ -214,7 +214,7 @@ export function ReviewCard({
 /** One late action in plain words. */
 function cueLine(c: LateCueFix): string {
   const fix =
-    c.rate === null
+    c.cut === null
       ? 'the edit can’t fix this one'
       : c.left > 0.15
         ? `the edit makes it ${c.left.toFixed(1)} s late`
@@ -235,7 +235,7 @@ export function CuesCard({
   const id = useId();
   const [remember, setRemember] = useState(false);
   const cues = gate.cues ?? [];
-  const fixable = cues.filter((c) => c.rate !== null && c.left <= 0.15).length;
+  const fixable = cues.filter((c) => c.cut !== null && c.left <= 0.15).length;
   const n = cues.length;
   return (
     <NeedsYouCard
@@ -279,8 +279,8 @@ export function CuesCard({
       <Details>
         {cues.map((c, i) => (
           <div key={i}>
-            {c.stepId} “{c.word}” late {c.late.toFixed(2)} s · {c.gap.toFixed(1)} s after {c.after} · rate{' '}
-            {c.rate ?? '—'} · left {c.left.toFixed(2)} s
+            {c.stepId} “{c.word}” late {c.late.toFixed(2)} s · {c.gap.toFixed(1)} s after {c.after} · cut{' '}
+            {c.cut === null ? '—' : `${c.cut} s`} · left {c.left.toFixed(2)} s
           </div>
         ))}
       </Details>

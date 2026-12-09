@@ -8,8 +8,8 @@ const seconds = z.number().nonnegative();
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 /**
- * Hand-editing tools for when the user asks for a specific change: speed up, cut or freeze part
- * of the recording, and write, move or delete voice lines. Times are output seconds, as
+ * Editing tools: check voice and picture are in sync (check_sync), cut or freeze part of the
+ * recording, and write, move or delete voice lines. Speed changes only when the user asks. Times are output seconds, as
  * get_timeline reports them. What these tools change is marked as hand-made, so the timing fit
  * and voice-over regeneration keep it.
  */
@@ -35,7 +35,7 @@ export function editingTools(ctx: ToolContext) {
     ),
     tool(
       'fit_timing',
-      'Fit the recording to the voice-over again: freezes where a voice line runs longer than its step, fast-forwards what runs on after the last line. Run it after adding or moving voice lines. Hand-made pieces and lines stay as they are.',
+      'Fit the recording to the voice-over again: freezes where a voice line runs longer than its step, and cuts dead time (product waits with nothing moving) down to a moment; it never speeds anything up. Run it after adding or moving voice lines, then check_sync. Hand-made pieces and lines stay as they are.',
       {},
       async () => {
         try {
@@ -48,7 +48,7 @@ export function editingTools(ctx: ToolContext) {
     ),
     tool(
       'edit_recording',
-      'Change how the recording plays between two output times (seconds, from get_timeline): "speed" plays it at `rate` (0.25–16; above 4 only for static screens), "normal" plays it as recorded, "remove" cuts it from the video (off camera), "auto" hands it back to the timing fit. Pieces are split at both times. Overlays, captions and annotations follow. Use it when the user asks for a cut or speed change; leave routine timing to the fit.',
+      'Change how the recording plays between two output times (seconds, from get_timeline or check_sync): "remove" cuts it from the video (dead time, a detour, a slip), "normal" plays it as recorded (undo a speed-up), "auto" hands it back to the timing fit, "speed" plays it at `rate` (0.25–16). Never use "speed" to fit or sync: a sped-up picture runs away from the voice. Use it only when the user asks for that speed in so many words. Pieces are split at both times. Overlays, captions and annotations follow.',
       {
         from: seconds,
         to: seconds,

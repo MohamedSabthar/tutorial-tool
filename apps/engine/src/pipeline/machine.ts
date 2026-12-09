@@ -43,6 +43,7 @@ import {
   polishInstruction,
   postInstruction,
   qaInstruction,
+  syncInstruction,
   repairInstruction,
   reviseNarrationInstruction,
   syncCuesInstruction,
@@ -131,10 +132,10 @@ const lateCount = (cues: LateCueFix[]) => `${cues.length} action${cues.length ==
 
 /** What the edit does with late actions, for the stage summary. */
 function editSummary(cues: LateCueFix[]): string {
-  const fixed = cues.filter((c) => c.rate !== null && c.left <= CUE_SLACK);
+  const fixed = cues.filter((c) => c.cut !== null && c.left <= CUE_SLACK);
   const parts = [
     fixed.length
-      ? `${fixed.length} fixed in the edit (${fixed.map((c) => `${c.stepId} ${c.rate}×`).join(', ')})`
+      ? `${fixed.length} fixed in the edit (${fixed.map((c) => `${c.stepId} ${c.cut} s of waiting cut`).join(', ')})`
       : '',
     cues.length > fixed.length ? `${cues.length - fixed.length} still late` : '',
   ].filter(Boolean);
@@ -782,7 +783,7 @@ export class PipelineManager {
    */
   private async lateCueChoice(slug: string, live: Live, cues: LateCueFix[]): Promise<LateCueNext> {
     const policy = (await this.get(slug)).gates.lateCues;
-    const fixable = cues.filter((c) => c.rate !== null && c.left <= CUE_SLACK).length;
+    const fixable = cues.filter((c) => c.cut !== null && c.left <= CUE_SLACK).length;
     const d: Decision =
       policy === 'edit'
         ? { kind: 'approve', choice: 'edit' }
@@ -796,7 +797,7 @@ export class PipelineManager {
               text: [
                 cues.map((c) => `- ${cueFixLine(c)}`).join('\n'),
                 fixable === cues.length
-                  ? 'The edit can put every one on its word by speeding up the wait before it (later actions in the step get a short freeze so they stay on theirs).'
+                  ? 'The edit can put every one on its word by cutting dead time (waiting with nothing moving) before it; later actions in the step get a short freeze so they stay on theirs. Nothing is sped up.'
                   : `The edit can put ${fixable} of ${cues.length} on ${fixable === 1 ? 'its word' : 'their words'}; the rest stay late. Recording again fixes the script first so they land on time.`,
                 'Fix in the edit to carry on to post-production, or record again. To change what is recorded again, ask the agent.',
               ].join('\n\n'),
@@ -1272,10 +1273,11 @@ export class PipelineManager {
             { id: 'voice', label: 'Voice-over and timing fit', detail: '', state: 'pending' },
             {
               id: 'polish',
-              label: 'Silent stretches (narrate, speed up or cut)',
+              label: 'Silent stretches (narrate or cut)',
               detail: '',
               state: 'pending',
             },
+            { id: 'sync', label: 'Voice and picture in sync (frame by frame)', detail: '', state: 'pending' },
             ...(n
               ? [
                   {
@@ -1330,7 +1332,7 @@ export class PipelineManager {
             if (n) report('explainers', 'done');
             await voice();
           }
-          // Stretches still playing with no voice: the agent narrates, speeds up or cuts each.
+          // Stretches still playing with no voice: the agent narrates or cuts each.
           const total = (l: Silence[]) => Math.round(l.reduce((n, x) => n + x.seconds, 0));
           if (items.find((x) => x.id === 'voice')!.state === 'failed')
             report('polish', 'failed', 'skipped: the voice-over or its timing fit failed');
@@ -1353,6 +1355,16 @@ export class PipelineManager {
                   : `all ${gaps.length} handled`,
               );
             }
+          }
+          // Frame by frame: the agent lines the voice up with the picture (freezes, cuts, moves).
+          const voiced = items.find((x) => x.id === 'voice')!.state;
+          if (voiced === 'failed')
+            report('sync', 'failed', 'skipped: the voice-over or its timing fit failed');
+          else if (voiced !== 'done') report('sync', 'done', 'no voice-over');
+          else {
+            report('sync', 'active', 'the agent is checking every action against its words');
+            await this.agentStageWithHelp(slug, live, 'post', syncInstruction());
+            report('sync', 'done');
           }
           report(
             'voice',

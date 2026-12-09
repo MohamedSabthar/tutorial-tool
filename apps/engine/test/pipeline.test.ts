@@ -36,8 +36,10 @@ function fakeAgents(react: (stage: string, text: string) => Promise<void> | void
     async send(text: string) {
       sent.push(text);
       const stage = /\[Pipeline(?: · ([a-z -]+?))?(?:,|\])/.exec(text)?.[1] ?? 'nudge';
+      // The sync pass is a post-production stage: the fakes finish it like the others.
+      const asked = stage === 'voice and picture in sync' ? 'post-production' : stage;
       setTimeout(async () => {
-        await react(stage, text);
+        await react(asked, text);
         const e = {
           kind: 'result',
           slug: 'x',
@@ -369,9 +371,12 @@ describe('PipelineManager', () => {
       'dry_run',
       'record',
       'post',
+      // The sync pass: the agent lines the voice up with the picture, frame by frame.
+      'post',
       'qa',
       'retro',
     ]);
+    expect(sent.some((t) => t.startsWith('[Pipeline · voice and picture in sync]'))).toBe(true);
     expect(last().history[5]!.summary).toBe('2 steps passed, cues checked');
     expect(last().history[6]!.summary).toContain('no cues');
     expect(sent.some((t) => t.startsWith('[Pipeline · post-production]'))).toBe(false);
@@ -593,7 +598,8 @@ describe('PipelineManager', () => {
     );
     await p.start(slug, { storyboard: false, narration: false });
     await until(() => last().status === 'done');
-    expect(order).toEqual(['voice', 'agent', 'voice']);
+    // Explainers, voice-over again, then the sync pass.
+    expect(order).toEqual(['voice', 'agent', 'voice', 'agent']);
   });
 
   it('has the agent handle silent stretches after the voice-over, only when there are some', async () => {

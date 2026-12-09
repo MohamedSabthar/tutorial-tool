@@ -23,12 +23,23 @@ export interface ToolContext {
   voiceover: Pick<Voiceover, 'generate' | 'addLine' | 'editLine' | 'removeLine'>;
   /** Hand edits to the recording in output time (speed, cut, freeze, restore). */
   edits: Pick<RecordingEdits, 'editRange' | 'freezeAt' | 'restoreCutAt'>;
-  /** The timing fit (holds and fast-forwards around the voice-over). */
+  /** The timing fit (freezes and cuts of dead time around the voice-over; never speeds up). */
   fit: Pick<TimingFit, 'fit'>;
   checkOverlay(file: string, opts: { times?: number[]; instanceId?: string }): Promise<CheckResult>;
   checkScene(sceneId: string): Promise<SceneCheckResult>;
   /** The current version of an explainer scene (sceneCheck's sceneStamp). */
   sceneStamp(sceneId: string): Promise<string>;
+  /**
+   * The voice-over against the picture, action by action (syncCheck.ts), with frames at the
+   * actions of the steps asked for (or the out-of-sync ones first).
+   */
+  checkSync(steps?: string[]): Promise<{
+    text: string;
+    issues: number;
+    sheet: Buffer | null;
+    labels: string[];
+    total: number;
+  }>;
   /** Final QA of the rendered video (see videoCheck.ts). */
   checkVideo(): Promise<VideoCheckResult>;
   explainers: Explainers;

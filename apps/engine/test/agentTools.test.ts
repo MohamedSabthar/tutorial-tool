@@ -104,6 +104,7 @@ beforeAll(async () => {
     checkOverlay: null as never,
     checkScene: null as never,
     sceneStamp: null as never,
+    checkSync: null as never,
     checkVideo: null as never,
     explainers: null as never,
     onTake: () => {},

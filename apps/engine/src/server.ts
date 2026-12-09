@@ -76,6 +76,7 @@ import { beforeBrowserLaunch, RenderHost } from '@studio/exporters/node';
 import { ensureChromium } from './runtime';
 import { ProductsRegistry } from './productsFile';
 import { checkVideo } from './videoCheck';
+import { syncFrames, syncReport, syncText } from './syncCheck';
 import { Pronunciations } from './pronunciations';
 import { claudeSignIn, setupStatus } from './setup';
 import { checkOverlay } from './overlayCheck';
@@ -231,6 +232,14 @@ export async function startEngine(opts: EngineOptions): Promise<Engine> {
             timeline: (await timelines.get(slug)).timeline,
             overlays: await overlays(),
           }),
+        checkSync: async (steps) => {
+          const { timeline } = await timelines.get(slug);
+          const take = timeline.takes.at(-1);
+          const events = take ? await readEvents(store.dir(slug), take.events).catch(() => []) : [];
+          const report = syncReport(timeline, events);
+          const frames = await syncFrames(headless, slug, report, steps);
+          return { text: syncText(report, steps), issues: report.issues.length, ...frames };
+        },
         checkVideo: async () => {
           const { timeline } = await timelines.get(slug);
           const take = timeline.takes.at(-1);
