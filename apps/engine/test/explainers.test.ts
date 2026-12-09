@@ -94,7 +94,7 @@ describe('Explainers', () => {
     let { timeline } = await timelines.get(slug);
     expect(timeline.scenes.find((s) => s.id === job.sceneId)).toMatchObject({
       kind: 'explainer',
-      component: 'core:CardDeck',
+      component: 'core:ShortExplainer',
     });
 
     await ex.saveStoryboard(slug, job.sceneId, {

@@ -1,11 +1,28 @@
 import type { OverlayModule } from '@studio/overlay-sdk';
-import CardDeck, { meta as cardDeckMeta } from './CardDeck';
-import TermSpotlight, { meta as termSpotlightMeta } from './TermSpotlight';
-import BlueprintDive, { meta as blueprintDiveMeta } from './BlueprintDive';
-import DepthLayers, { meta as depthLayersMeta } from './DepthLayers';
-import BlueprintFlow, { meta as blueprintFlowMeta } from './BlueprintFlow';
-import LayeredPanels, { meta as layeredPanelsMeta } from './LayeredPanels';
-import CodeTrace, { meta as codeTraceMeta } from './CodeTrace';
+import {
+  AgentAtWork,
+  agentAtWorkMeta,
+  HowItFits,
+  howItFitsMeta,
+  PartSwitchesOn,
+  partSwitchesOnMeta,
+  ShortExplainer,
+  shortExplainerMeta,
+} from './explainers/diagrams';
+import {
+  ApiToTools,
+  apiToToolsMeta,
+  BeforeAfter,
+  beforeAfterMeta,
+  ChatMemory,
+  chatMemoryMeta,
+  CodeCloseUp,
+  codeCloseUpMeta,
+  PickExplain,
+  pickExplainMeta,
+  TableRows,
+  tableRowsMeta,
+} from './explainers/content';
 import {
   EndCard,
   endCardMeta,
@@ -26,21 +43,38 @@ export const PACKAGE = {
   role: 'Built-in explainer scenes and transitions',
 } as const;
 
-export { BlueprintFlow, LayeredPanels, CodeTrace, CardDeck, TermSpotlight, BlueprintDive, DepthLayers };
-export { FlowProps } from './flow';
-export { ConceptProps } from './concepts';
-export { ArchitectureProps } from './architecture';
+export {
+  ShortExplainerProps,
+  HowItFitsProps,
+  PartSwitchesOnProps,
+  AgentAtWorkProps,
+} from './explainers/diagrams';
+export {
+  ChatMemoryProps,
+  ApiToToolsProps,
+  BeforeAfterProps,
+  TableRowsProps,
+  PickExplainProps,
+  CodeCloseUpProps,
+} from './explainers/content';
 export { EndCardProps, PartTitleProps, SectionCardProps, SoFarProps, soFarTimes } from './cards';
 
-/** Built-in explainer scenes by component id (`core:BlueprintFlow`, …). */
+/**
+ * Built-in scenes by component id: the identity's ten explainer patterns, then the openers and
+ * closers. Retired explainers (BlueprintFlow, CardDeck…) open as their nearest pattern (core
+ * `REPLACED_SCENES`), their props migrated by the pattern's schema.
+ */
 export const coreScenes: Record<string, OverlayModule> = {
-  'core:BlueprintFlow': { default: BlueprintFlow, meta: blueprintFlowMeta } as OverlayModule,
-  'core:LayeredPanels': { default: LayeredPanels, meta: layeredPanelsMeta } as OverlayModule,
-  'core:CodeTrace': { default: CodeTrace, meta: codeTraceMeta } as OverlayModule,
-  'core:CardDeck': { default: CardDeck, meta: cardDeckMeta } as OverlayModule,
-  'core:TermSpotlight': { default: TermSpotlight, meta: termSpotlightMeta } as OverlayModule,
-  'core:BlueprintDive': { default: BlueprintDive, meta: blueprintDiveMeta } as OverlayModule,
-  'core:DepthLayers': { default: DepthLayers, meta: depthLayersMeta } as OverlayModule,
+  'core:ShortExplainer': { default: ShortExplainer, meta: shortExplainerMeta } as OverlayModule,
+  'core:HowItFits': { default: HowItFits, meta: howItFitsMeta } as OverlayModule,
+  'core:PartSwitchesOn': { default: PartSwitchesOn, meta: partSwitchesOnMeta } as OverlayModule,
+  'core:ChatMemory': { default: ChatMemory, meta: chatMemoryMeta } as OverlayModule,
+  'core:ApiToTools': { default: ApiToTools, meta: apiToToolsMeta } as OverlayModule,
+  'core:BeforeAfter': { default: BeforeAfter, meta: beforeAfterMeta } as OverlayModule,
+  'core:TableRows': { default: TableRows, meta: tableRowsMeta } as OverlayModule,
+  'core:PickExplain': { default: PickExplain, meta: pickExplainMeta } as OverlayModule,
+  'core:CodeCloseUp': { default: CodeCloseUp, meta: codeCloseUpMeta } as OverlayModule,
+  'core:AgentAtWork': { default: AgentAtWork, meta: agentAtWorkMeta } as OverlayModule,
   'core:Intro': { default: Intro, meta: introMeta } as OverlayModule,
   'core:PartTitle': { default: PartTitle, meta: partTitleMeta } as OverlayModule,
   'core:SoFar': { default: SoFar, meta: soFarMeta } as OverlayModule,
@@ -51,22 +85,10 @@ export const coreScenes: Record<string, OverlayModule> = {
 
 /**
  * Looks an explainer can switch between without losing its content: scenes in one group share
- * their props (a look ignores what it doesn't show).
+ * their props. The identity's patterns each tell a different kind of idea, so none share props
+ * today; the switcher stays for scenes that do.
  */
-export const explainerLooks: { id: string; label: string }[][] = [
-  [
-    { id: 'core:BlueprintFlow', label: 'Blueprint' },
-    { id: 'core:LayeredPanels', label: 'Panels' },
-  ],
-  [
-    { id: 'core:CardDeck', label: 'Deck' },
-    { id: 'core:TermSpotlight', label: 'Spotlight' },
-  ],
-  [
-    { id: 'core:BlueprintDive', label: 'Blueprint' },
-    { id: 'core:DepthLayers', label: 'Layers' },
-  ],
-];
+export const explainerLooks: { id: string; label: string }[][] = [];
 
 /** The looks a scene's component can switch to (empty when it has no alternatives). */
 export function looksFor(component: string): { id: string; label: string }[] {

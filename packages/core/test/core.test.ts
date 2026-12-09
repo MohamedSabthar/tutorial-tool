@@ -653,20 +653,18 @@ describe('pronunciations', () => {
 import { Scene } from '../src/index';
 
 describe('replaced scenes', () => {
-  it('open old timelines with the look that replaced them', () => {
+  it('open old timelines with the identity pattern that replaced them', () => {
     const old = { id: 'sc-2', kind: 'explainer', component: 'core:DiagramFlow', duration: 'auto' };
-    expect(Scene.parse(old)).toMatchObject({ component: 'core:BlueprintFlow' });
-    expect(Scene.parse({ ...old, component: 'core:CodeWalkthrough' })).toMatchObject({
-      component: 'core:CodeTrace',
-    });
-    expect(Scene.parse({ ...old, component: 'core:ConceptCards' })).toMatchObject({
-      component: 'core:CardDeck',
-    });
-    expect(Scene.parse({ ...old, component: 'core:ArchitectureZoom' })).toMatchObject({
-      component: 'core:BlueprintDive',
-    });
-    expect(Scene.parse({ ...old, component: 'core:TermSpotlight' })).toMatchObject({
-      component: 'core:TermSpotlight',
-    });
+    const opens = (component: string) =>
+      (Scene.parse({ ...old, component }) as { component: string }).component;
+    expect(opens('core:DiagramFlow')).toBe('core:ShortExplainer');
+    expect(opens('core:BlueprintFlow')).toBe('core:ShortExplainer');
+    expect(opens('core:LayeredPanels')).toBe('core:ShortExplainer');
+    expect(opens('core:CodeTrace')).toBe('core:CodeCloseUp');
+    expect(opens('core:CardDeck')).toBe('core:PickExplain');
+    expect(opens('core:TermSpotlight')).toBe('core:PickExplain');
+    expect(opens('core:BlueprintDive')).toBe('core:HowItFits');
+    expect(opens('core:DepthLayers')).toBe('core:HowItFits');
+    expect(opens('core:HowItFits')).toBe('core:HowItFits');
   });
 });

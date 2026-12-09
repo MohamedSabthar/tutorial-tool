@@ -45,61 +45,69 @@ const glyphs: Record<string, React.CSSProperties> = {
     marginTop: 24,
   },
   'core:TextLabel': { width: '40%', height: 14, background: '#FF4600', borderRadius: 4 },
-  'core:CardDeck': {
-    width: '40%',
-    height: '52%',
-    background: '#14225A',
-    border: '1.5px solid #FF4600',
-    borderRadius: 5,
-    transform: 'rotate(-6deg)',
-    boxShadow: '14px 4px 0 -2px #FF4600, 26px 10px 0 -4px #AEB6C6',
-  },
-  'core:TermSpotlight': {
-    width: '62%',
-    height: 14,
-    background: '#FFFFFF',
-    borderRadius: 3,
-    boxShadow: '0 12px 0 -4px #FF4600, 0 26px 0 -5px rgba(169,198,221,0.6)',
-  },
-  'core:BlueprintDive': {
-    width: '44%',
-    height: '52%',
-    border: '2px solid #FF4600',
-    borderRadius: 4,
-    background: 'repeating-linear-gradient(180deg, rgba(169,198,221,0.5) 0 2px, transparent 2px 9px)',
-    boxShadow: '0 0 0 6px rgba(255,70,0,0.18)',
-  },
-  'core:DepthLayers': {
-    width: '46%',
-    height: '28%',
-    background: 'rgba(20,34,90,0.9)',
-    border: '1.5px solid #FF4600',
-    borderRadius: 4,
-    transform: 'rotate(-30deg) skewX(30deg) scaleY(0.86)',
-    boxShadow: '0 12px 0 -1px rgba(169,198,221,0.7), 0 24px 0 -2px rgba(169,198,221,0.4)',
-  },
-  'core:BlueprintFlow': {
-    width: '72%',
-    height: '40%',
-    border: '1.5px solid #AEB6C6',
-    borderRadius: 4,
+  // The identity's explainer patterns: flat cards and thin cobalt lines, as in the video.
+  'core:ShortExplainer': {
+    width: '70%',
+    height: '24%',
     background:
-      'radial-gradient(circle at 70% 50%, #FF4600 0 4px, transparent 5px), repeating-linear-gradient(90deg, rgba(169,198,221,0.35) 0 1px, transparent 1px 10px)',
+      'linear-gradient(var(--ui-surface), var(--ui-surface)) 0 0 / 34% 100% no-repeat, linear-gradient(var(--ui-brand), var(--ui-brand)) 50% 50% / 32% 2px no-repeat, linear-gradient(var(--ui-surface), var(--ui-surface)) 100% 0 / 34% 100% no-repeat',
   },
-  'core:LayeredPanels': {
-    width: '46%',
-    height: '36%',
-    background: '#14225A',
-    border: '1.5px solid #FF4600',
-    borderRadius: 5,
-    boxShadow: '8px 8px 0 -1px #AEB6C6, 16px 16px 0 -2px rgba(169,198,221,0.5)',
-  },
-  'core:CodeTrace': {
-    width: '64%',
+  'core:HowItFits': {
+    width: '70%',
     height: '50%',
     background:
-      'linear-gradient(90deg, transparent 0 62%, #FF4600 62% 64%, transparent 64%), repeating-linear-gradient(180deg, #AEB6C6 0 3px, transparent 3px 8px)',
-    borderLeft: '3px solid #FF4600',
+      'linear-gradient(var(--ui-brand), var(--ui-brand)) 30% 50% / 30% 2px no-repeat, linear-gradient(var(--ui-surface), var(--ui-surface)) 0 50% / 30% 30% no-repeat, linear-gradient(var(--ui-surface), var(--ui-surface)) 100% 0 / 30% 26% no-repeat, linear-gradient(var(--ui-surface), var(--ui-surface)) 100% 100% / 30% 26% no-repeat',
+  },
+  'core:PartSwitchesOn': {
+    width: '70%',
+    height: '26%',
+    background:
+      'linear-gradient(var(--ui-surface), var(--ui-surface)) 0 0 / 28% 100% no-repeat, linear-gradient(var(--ui-brand), var(--ui-brand)) 50% 0 / 28% 100% no-repeat, linear-gradient(var(--ui-surface), var(--ui-surface)) 100% 0 / 28% 100% no-repeat',
+    opacity: 0.9,
+  },
+  'core:ChatMemory': {
+    width: '56%',
+    height: '56%',
+    background:
+      'linear-gradient(var(--ui-brand), var(--ui-brand)) 100% 10% / 60% 18% no-repeat, linear-gradient(var(--ui-f12), var(--ui-f12)) 0 85% / 70% 22% no-repeat, var(--ui-surface)',
+    borderRadius: 5,
+  },
+  'core:ApiToTools': {
+    width: '72%',
+    height: '50%',
+    background:
+      'repeating-linear-gradient(180deg, var(--ui-surface) 0 22%, transparent 22% 34%) 0 0 / 28% 100% no-repeat, repeating-linear-gradient(180deg, var(--ui-surface) 0 22%, transparent 22% 34%) 50% 0 / 28% 100% no-repeat, repeating-linear-gradient(180deg, var(--ui-brand) 0 22%, transparent 22% 34%) 100% 0 / 28% 100% no-repeat',
+  },
+  'core:BeforeAfter': {
+    width: '70%',
+    height: '50%',
+    background:
+      'linear-gradient(var(--ui-surface), var(--ui-surface)) 50% 0 / 60% 30% no-repeat, linear-gradient(var(--ui-f12), var(--ui-f12)) 0 100% / 46% 50% no-repeat, linear-gradient(var(--ui-brand), var(--ui-brand)) 100% 100% / 46% 50% no-repeat',
+  },
+  'core:TableRows': {
+    width: '70%',
+    height: '52%',
+    background:
+      'linear-gradient(var(--ui-brand), var(--ui-brand)) 0 30% / 100% 20% no-repeat, repeating-linear-gradient(180deg, var(--ui-surface) 0 20%, transparent 20% 28%)',
+  },
+  'core:PickExplain': {
+    width: '72%',
+    height: '50%',
+    background:
+      'repeating-linear-gradient(180deg, var(--ui-surface) 0 24%, transparent 24% 34%) 0 0 / 34% 100% no-repeat, linear-gradient(var(--ui-fg), var(--ui-fg)) 100% 40% / 52% 10% no-repeat, linear-gradient(var(--ui-fg), var(--ui-fg)) 100% 60% / 40% 10% no-repeat',
+  },
+  'core:CodeCloseUp': {
+    width: '66%',
+    height: '50%',
+    background:
+      'linear-gradient(var(--ui-brand), var(--ui-brand)) 8% 50% / 70% 9% no-repeat, repeating-linear-gradient(180deg, var(--ui-f12) 0 9%, transparent 9% 20%) 8% 0 / 60% 100% no-repeat, var(--ui-surface)',
+    borderRadius: 5,
+  },
+  'core:AgentAtWork': {
+    width: '72%',
+    height: '52%',
+    background:
+      'linear-gradient(var(--ui-surface), var(--ui-surface)) 0 20% / 28% 28% no-repeat, linear-gradient(var(--ui-brand), var(--ui-brand)) 50% 20% / 26% 28% no-repeat, linear-gradient(var(--ui-surface), var(--ui-surface)) 100% 0 / 26% 24% no-repeat, linear-gradient(var(--ui-surface), var(--ui-surface)) 100% 70% / 26% 24% no-repeat, linear-gradient(var(--ui-brand), var(--ui-brand)) 0 100% / 28% 22% no-repeat',
   },
 };
 

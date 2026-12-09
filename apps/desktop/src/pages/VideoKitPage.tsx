@@ -13,6 +13,7 @@ import {
   VIDEO_FRAME,
   videoTheme,
   type Ground,
+  type OverlayModule,
   type TextMode,
 } from '@studio/overlay-sdk';
 import { Button, Field, Input, Panel, Segmented } from '@studio/ui';
@@ -79,7 +80,9 @@ export function VideoKitPage() {
         </TileGrid>
       </Panel>
 
-      <Cards ground={ground} t={t} />
+      <ScenePanel title="Openers and closers" tiles={CARD_TILES} ground={ground} t={t} />
+
+      <ScenePanel title="Explainers" tiles={EXPLAINER_TILES} ground={ground} t={t} />
 
       <Transitions ground={ground} t={t} />
 
@@ -89,7 +92,7 @@ export function VideoKitPage() {
 }
 
 /** The openers and closers, as the video plays them (step 14.5). */
-const CARD_TILES: { id: string; props: Record<string, unknown>; tokens: string[] }[] = [
+const CARD_TILES: SceneTile[] = [
   { id: 'core:Intro', props: {}, tokens: ['4.2 s', 'logo only', 'once, at the start'] },
   {
     id: 'core:PartTitle',
@@ -281,13 +284,46 @@ function SampleRecording({ ground }: { ground: Ground }) {
   );
 }
 
-function Cards({ ground, t }: { ground: Ground; t: number }) {
-  // Empty: every card loops at its own length. A number holds every card at that second.
+/**
+ * The ten explainer patterns with their default content (step 14.7). With no voice-over, each
+ * scene's beats spread evenly over its length.
+ */
+const EXPLAINER_TILES: SceneTile[] = [
+  { id: 'core:ShortExplainer', props: {}, tokens: ['8 s', 'headline line + blur', 'line 12 f'] },
+  { id: 'core:HowItFits', props: {}, tokens: ['9 s', 'line 12 f', 'node 12 f', 'pulse'] },
+  { id: 'core:PartSwitchesOn', props: {}, tokens: ['7 s', 'swap 6 f', 'dim others 40%'] },
+  {
+    id: 'core:ChatMemory',
+    props: { tool: 'get_leave_balance' },
+    tokens: ['9 s', 'type 2 f/char', 'stream by word'],
+  },
+  { id: 'core:ApiToTools', props: {}, tokens: ['11 s', 'rows 3 f apart', 'match 12 f per column'] },
+  { id: 'core:BeforeAfter', props: {}, tokens: ['9 s', 'camera 0.8 s MOVE', 'swap by dimming'] },
+  { id: 'core:TableRows', props: {}, tokens: ['8 s', 'row 4 f apart'] },
+  { id: 'core:PickExplain', props: {}, tokens: ['11.5 s', 'answer: line + blur'] },
+  { id: 'core:CodeCloseUp', props: {}, tokens: ['7 s', 'line 2 f apart', 'focus 12 f'] },
+  { id: 'core:AgentAtWork', props: {}, tokens: ['9 s', 'box 0.55 s', '30 ms stagger', 'live dashes'] },
+];
+
+type SceneTile = { id: string; props: Record<string, unknown>; tokens: string[] };
+
+function ScenePanel({
+  title,
+  tiles,
+  ground,
+  t,
+}: {
+  title: string;
+  tiles: SceneTile[];
+  ground: Ground;
+  t: number;
+}) {
+  // Empty: every scene loops at its own length. A number holds every scene at that second.
   const [at, setAt] = useState('');
   const held = at === '' ? null : Number(at);
   return (
-    <Panel title="Openers and closers">
-      <Field label="Hold at second" hint="Empty plays each card on a loop.">
+    <Panel title={title}>
+      <Field label="Hold at second" hint="Empty plays each scene on a loop.">
         {(id) => (
           <Input
             id={id}
@@ -301,7 +337,7 @@ function Cards({ ground, t }: { ground: Ground; t: number }) {
         )}
       </Field>
       <TileGrid>
-        {CARD_TILES.map((tile, i) => {
+        {tiles.map((tile, i) => {
           const mod = coreScenes[tile.id];
           const Scene = mod?.default;
           const duration = mod?.meta.defaultDuration ?? 5;
@@ -320,7 +356,7 @@ function Cards({ ground, t }: { ground: Ground; t: number }) {
               >
                 <OverlayContext.Provider value={{ id: `kit-${i}`, start: 0, end: duration, anchor: null }}>
                   <GroundContext.Provider value={ground}>
-                    <Scene props={tile.props} duration={duration} />
+                    <Scene props={parseProps(mod, tile.props)} duration={duration} />
                   </GroundContext.Provider>
                 </OverlayContext.Provider>
               </StageTimeProvider>
@@ -330,6 +366,12 @@ function Cards({ ground, t }: { ground: Ground; t: number }) {
       </TileGrid>
     </Panel>
   );
+}
+
+/** A scene's props with its schema's defaults filled in, as the stage host does. */
+function parseProps(mod: OverlayModule, props: Record<string, unknown>): Record<string, unknown> {
+  const parsed = mod.meta?.props?.safeParse(props);
+  return parsed?.success ? (parsed.data as Record<string, unknown>) : props;
 }
 
 const TEXT_TILES: { mode: TextMode; name: string; note: string; tokens: string[] }[] = [

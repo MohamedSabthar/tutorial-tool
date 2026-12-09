@@ -18,31 +18,29 @@ is a new scene file, and the built-ins below are only parts you may use inside i
 ## Reuse first (built-in looks)
 
 1. `list_scenes` shows built-in (`core:`), workspace and project scenes with their prop schemas.
-2. Built-ins cover most needs with props alone:
-   - `core:BlueprintFlow`: a request flow. Fine lines draw the stops on a grid, then a glowing
-     request runs along the wires to each stop on its beat while the request builds up from the
-     parts the stops read (`part` per node, `request`, `reply`).
-   - `core:LayeredPanels`: the same flow and props as BlueprintFlow, as one panel per stop stacked
-     in depth; each lifts forward as the request reaches it.
-   - `core:CodeTrace`: code that types itself out; then each step highlights its lines and lights
-     its `part` of the `request`, with a note.
-   - `core:CardDeck`: defining terms. Up to four cards (`title`, `text`) dealt from a stack, one
-     flipping face up per beat.
-   - `core:TermSpotlight`: the same props as CardDeck, shown as one big term at a time with its
-     meaning; earlier terms shrink into an index strip.
-   - `core:BlueprintDive`: where something fits. Boxes on a 12×6 grid with `links`; the camera
-     dives into each box in `focus`, one per beat, and it opens to show its `inner` parts with its
-     `detail` below.
-   - `core:DepthLayers`: the same props as BlueprintDive, shown as stacked layers (the boxes in
-     `focus`, five at most) that turn face-on one per beat.
-   - Looks with the same props are interchangeable (BlueprintFlow and LayeredPanels, CardDeck and
-     TermSpotlight, BlueprintDive and DepthLayers): the user picks the look in the Studio's
-     explainer inspector, so fill every prop both looks use (`part`, `request`, `reply`; `inner`,
-     `links`, `detail`). With no other instructions, use the first of each pair. A closing `reply` lands on the beat after the last step, so
-     give it its own narration line.
+2. Built-ins cover most needs with props alone. They are the demo-video identity's ten scene
+   patterns; each builds part by part with the voice (one beat per narration line):
+   - `core:ShortExplainer`: one idea before a step: a `headline`, then two to four `parts`
+     linked in a row (`arrow` only when direction means something).
+   - `core:HowItFits`: the `question`, the `agent`, then each of its `parts` on its own line.
+   - `core:PartSwitchesOn`: one of the `parts` changes state (`from` → `to`); the rest dim.
+   - `core:ChatMemory`: a typed `question`, the agent's `memory` chips, a streamed `answer`; a
+     `tool` chip only when the voice names the tool.
+   - `core:ApiToTools`: an API spec becomes a connector and each action a tool (`rows`), one
+     column per beat, then the `match` row lights up across all three.
+   - `core:BeforeAfter`: the same `question` with the `before` and `after` answers; the camera
+     takes the eye to one thing at a time. No before/after labels.
+   - `core:TableRows`: a `title` and a table whose rows build in order, then the `highlight` row.
+   - `core:PickExplain`: a menu of `options` (label and a short answer); the pointer moves to
+     each of `picks`, one per beat, and the answer changes.
+   - `core:CodeCloseUp`: `code` large; one `focus` line bright per beat, then one `call` typed.
+   - `core:AgentAtWork`: the `question` reaches the `agent`, it fans out to its `tools` (each
+     ticks off), then the `answer` travels back.
+   Retired built-ins (BlueprintFlow, CardDeck, CodeTrace, BlueprintDive and their looks) still
+   open, as their nearest pattern; don't use them in new scenes.
 3. Write `projects/<slug>/scenes/<Name>.tsx` only when none fits. A thin wrapper around a
-   built-in with tutorial-specific props is often enough (e.g. `RequestFlow` = `BlueprintFlow` with
-   the tutorial's nodes).
+   built-in with tutorial-specific props is often enough (e.g. `HrAgentReach` = `HowItFits` with
+   the tutorial's parts).
 
 ## Beats: animate on the narration, not on seconds
 

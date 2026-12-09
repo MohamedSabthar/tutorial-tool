@@ -95,12 +95,22 @@ const REPLACED_TRANSITIONS: Record<string, string> = {
   'core:FreezeMorph': 'core:MatchCut',
 };
 
-/** Built-in scenes that were replaced by a look with the same props: old timelines open with it. */
+/**
+ * Retired built-in scenes and the identity's nearest pattern: old timelines open with it, and the
+ * pattern's props schema migrates their props (scenes-core `explainers/`).
+ */
 export const REPLACED_SCENES: Record<string, string> = {
-  'core:DiagramFlow': 'core:BlueprintFlow',
-  'core:CodeWalkthrough': 'core:CodeTrace',
-  'core:ConceptCards': 'core:CardDeck',
-  'core:ArchitectureZoom': 'core:BlueprintDive',
+  'core:DiagramFlow': 'core:ShortExplainer',
+  'core:BlueprintFlow': 'core:ShortExplainer',
+  'core:LayeredPanels': 'core:ShortExplainer',
+  'core:CodeWalkthrough': 'core:CodeCloseUp',
+  'core:CodeTrace': 'core:CodeCloseUp',
+  'core:ConceptCards': 'core:PickExplain',
+  'core:CardDeck': 'core:PickExplain',
+  'core:TermSpotlight': 'core:PickExplain',
+  'core:ArchitectureZoom': 'core:HowItFits',
+  'core:BlueprintDive': 'core:HowItFits',
+  'core:DepthLayers': 'core:HowItFits',
 };
 
 export const ExplainerScene = z.object({

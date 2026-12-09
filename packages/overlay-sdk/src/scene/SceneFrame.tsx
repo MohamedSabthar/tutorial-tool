@@ -1,54 +1,55 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { z } from 'zod';
-import { ChoreoLogo } from '../brand';
+import { groundColors } from '../identity';
 import { theme } from '../theme';
 
 /** Type sizes on the 1920×1080 stage for explainer scenes. */
 export const sceneType = { display: 76, title: 56, heading: 40, body: 30, caption: 22, small: 18 } as const;
 
-/** Safe margin inside the frame, in stage px. */
-export const SAFE = 84;
+/** Safe margin inside the frame, in stage px: the identity's 7% margin. */
+export const SAFE = 134;
 
 /**
- * The Choreo Labs look (from choreolabs.com): flat midnight with a faint dot grid and a soft blue
- * glow, hairline cards, blue for structure and "lit" things, orange for what happens right now.
+ * The demo-video identity's grounds, flat (no pattern, no glow): Blackout for the dark theme,
+ * Mist for the light one. Older names (node, wire, lit…) map onto the identity's colours so
+ * scenes written against them keep working.
  */
-const DOTS_DARK = 'radial-gradient(rgba(255,255,255,0.07) 1.3px, rgba(255,255,255,0) 1.8px) 0 0 / 30px 30px';
-const DOTS_LIGHT = 'radial-gradient(rgba(11,22,51,0.09) 1.3px, rgba(11,22,51,0) 1.8px) 0 0 / 30px 30px';
+const BLACKOUT = groundColors('blackout');
+const MIST = groundColors('mist');
 const THEMES = {
   'choreo-dark': {
-    background: `radial-gradient(55% 65% at 74% 42%, rgba(31,79,255,0.2) 0%, rgba(31,79,255,0) 70%), ${DOTS_DARK}, #050A1C`,
-    ink: '#FFFFFF',
+    background: BLACKOUT.ground,
+    ink: BLACKOUT.ink,
     /** Body text. */
-    muted: '#AEB6C6',
+    muted: BLACKOUT.muted,
     /** Labels and things not in play yet. */
-    dim: '#5A6072',
-    /** Card fill and hairline border. */
-    panel: 'rgba(255,255,255,0.03)',
-    line: 'rgba(255,255,255,0.1)',
-    /** Diagram nodes and wires at rest: dark tiles with a faint blue edge. */
-    node: '#0A1230',
-    nodeLine: 'rgba(61,139,255,0.35)',
-    wire: 'rgba(61,139,255,0.4)',
-    /** A lit card or row: blue gradient with a blue edge. */
-    litFill: 'linear-gradient(90deg, rgba(31,79,255,0.1), rgba(31,79,255,0.28) 55%, rgba(31,79,255,0.06))',
-    litLine: 'rgba(61,110,255,0.75)',
-    /** Numbers and lit text on this backdrop. */
-    number: '#3D8BFF',
+    dim: BLACKOUT.muted,
+    /** Card fill and border. */
+    panel: BLACKOUT.card,
+    line: BLACKOUT.line,
+    /** Diagram nodes and wires at rest. */
+    node: BLACKOUT.card,
+    nodeLine: BLACKOUT.line,
+    wire: BLACKOUT.accent,
+    /** A lit card or row: the soft accent fill with an accent edge (no glow). */
+    litFill: BLACKOUT.soft,
+    litLine: BLACKOUT.accent,
+    /** Numbers and lit text on this ground. */
+    number: BLACKOUT.accent,
   },
   'choreo-light': {
-    background: `radial-gradient(55% 65% at 74% 42%, rgba(31,79,255,0.08) 0%, rgba(31,79,255,0) 70%), ${DOTS_LIGHT}, #F4F6FA`,
-    ink: '#0B1633',
-    muted: '#5A6072',
-    dim: '#8A93A6',
-    panel: '#FFFFFF',
-    line: '#D7DBE4',
-    node: '#FFFFFF',
-    nodeLine: 'rgba(31,79,255,0.3)',
-    wire: 'rgba(31,79,255,0.35)',
-    litFill: 'linear-gradient(90deg, rgba(31,79,255,0.05), rgba(31,79,255,0.14) 55%, rgba(31,79,255,0.03))',
-    litLine: 'rgba(31,79,255,0.7)',
-    number: '#1F4FFF',
+    background: MIST.ground,
+    ink: MIST.ink,
+    muted: MIST.muted,
+    dim: MIST.muted,
+    panel: MIST.card,
+    line: MIST.line,
+    node: MIST.card,
+    nodeLine: MIST.line,
+    wire: MIST.accent,
+    litFill: MIST.soft,
+    litLine: MIST.accent,
+    number: MIST.accent,
   },
 } as const;
 export type SceneTheme = keyof typeof THEMES;
@@ -75,17 +76,17 @@ export const scenePalette = (name: SceneTheme | LegacySceneTheme = 'choreo-dark'
   accent: theme.color.blue,
   /** What the narration is about right now: the moving request, the current node, rules. */
   signal: theme.color.orange,
-  /** Glow around the current item (box-shadow). */
-  signalGlow: '0 0 0 1.5px #FF4600, 0 0 40px rgba(255,70,0,0.35)',
+  /** The current item's edge (the identity has no glows). */
+  signalGlow: `0 0 0 2px ${THEMES[resolveSceneTheme(name)].litLine}`,
   /**
    * The card the narration is on now (choreolabs.com's highlighted "The Model" card): keep the
    * blue lit fill, add an orange edge and an orange glow underneath.
    */
-  nowBorder: 'rgba(255,70,0,0.85)',
-  nowShadow: '0 36px 70px -34px rgba(255,70,0,0.75), 0 26px 60px rgba(0,0,0,0.35)',
+  nowBorder: THEMES[resolveSceneTheme(name)].litLine,
+  nowShadow: 'none',
   /** A closing result (the reply): an orange pill with midnight text, like the site's CTA. */
-  resultFill: theme.color.orange,
-  resultInk: '#050A1C',
+  resultFill: THEMES[resolveSceneTheme(name)].litLine,
+  resultInk: '#FFFFFF',
 });
 
 /**
@@ -120,27 +121,23 @@ export const sceneEyebrowStyle = {
 } as const;
 
 /**
- * The frame every explainer scene sits in: midnight (or light) backdrop with a dot grid and a soft
- * blue glow, 84 px safe area (children are laid out inside it), an optional eyebrow and the
- * Choreo Labs logo.
+ * The frame every explainer scene sits in: the flat ground (Blackout or Mist) and the 7% margins
+ * (children are laid out inside them). Nothing else: the identity has no eyebrows, footers or
+ * logos in explainers. `eyebrow` and `footer` are kept so older scenes still compile; they are
+ * not drawn.
  */
 export function SceneFrame({
   theme: name = 'choreo-dark',
-  eyebrow,
-  footer,
   children,
   style,
 }: {
   theme?: SceneTheme | LegacySceneTheme;
-  /** Small uppercase label at the top left (e.g. the tutorial or section name). */
   eyebrow?: string;
-  /** Footer text at the bottom left. */
   footer?: string;
   children?: ReactNode;
   style?: CSSProperties;
 }) {
-  const t = resolveSceneTheme(name);
-  const p = THEMES[t];
+  const p = THEMES[resolveSceneTheme(name)];
   return (
     <div
       style={{
@@ -153,36 +150,8 @@ export function SceneFrame({
         ...style,
       }}
     >
-      {eyebrow && (
-        <span
-          style={{
-            position: 'absolute',
-            left: SAFE,
-            top: SAFE - 54,
-            ...sceneEyebrowStyle,
-            color: p.muted,
-          }}
-        >
-          {eyebrow}
-        </span>
-      )}
-      <div style={{ position: 'absolute', inset: SAFE }}>{children}</div>
-      <div
-        style={{
-          position: 'absolute',
-          left: SAFE,
-          right: SAFE,
-          bottom: 30,
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          fontSize: sceneType.small,
-          color: p.muted,
-        }}
-      >
-        <span>{footer}</span>
-        <ChoreoLogo height={26} color={t === 'choreo-dark' ? '#FFFFFF' : theme.color.ink} />
-      </div>
+      {/* 7% at the sides; top and bottom stay where scenes already lay out (84 px). */}
+      <div style={{ position: 'absolute', inset: `84px ${SAFE}px` }}>{children}</div>
     </div>
   );
 }

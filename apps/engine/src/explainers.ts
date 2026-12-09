@@ -154,9 +154,10 @@ export class Explainers {
    * instruction on itself.
    */
   async start(slug: string, at: number, brief: string, ask: boolean): Promise<ExplainerJob> {
-    const sceneId = await this.deps.insertScene(slug, at, 'core:CardDeck', {
-      title: brief.length > 60 ? `${brief.slice(0, 57)}…` : brief,
-      cards: [{ title: 'Storyboard in progress', text: 'The agent is planning this explainer.' }],
+    const sceneId = await this.deps.insertScene(slug, at, 'core:ShortExplainer', {
+      headline: brief.length > 60 ? `${brief.slice(0, 57)}…` : brief,
+      parts: ['Storyboard', 'In progress'],
+      arrow: false,
     });
     const job = ExplainerJob.parse({ sceneId, brief, status: 'storyboarding', createdAt: Date.now() });
     await this.save(slug, [...(await this.list(slug)), job]);
