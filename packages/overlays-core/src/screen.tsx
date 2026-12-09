@@ -388,7 +388,7 @@ function pillStyle(colors: { ink: string; ground: string }): React.CSSProperties
     position: 'absolute',
     display: 'flex',
     alignItems: 'center',
-    gap: 12,
+    gap: b.gap,
     padding: `${b.padY}px ${b.padX}px`,
     borderRadius: 999,
     fontFamily: videoTheme.font.sans,

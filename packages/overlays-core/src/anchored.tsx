@@ -521,20 +521,21 @@ export function Blur({ props }: OverlayProps<BlurProps>) {
             opacity: tag,
             display: 'flex',
             alignItems: 'center',
-            gap: 8,
-            padding: '6px 14px',
+            gap: POINTER.badge.gap,
+            padding: `${POINTER.badge.padY}px ${POINTER.badge.padX}px`,
             borderRadius: 999,
             background: colors.ink,
             color: colors.ground,
             fontFamily: videoTheme.font.sans,
-            fontSize: 24,
+            fontSize: POINTER.badge.font,
             fontWeight: 600,
+            lineHeight: 1.2,
             whiteSpace: 'nowrap',
           }}
         >
           <svg
-            width="24"
-            height="24"
+            width={POINTER.badge.icon}
+            height={POINTER.badge.icon}
             viewBox="0 0 24 24"
             fill="none"
             stroke="currentColor"
