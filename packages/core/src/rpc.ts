@@ -270,6 +270,14 @@ export const rpcMethods = {
     params: z.object({ slug: z.string(), range: BrandRange.nullable().default(null) }),
     result: z.object({ started: z.boolean() }),
   },
+  /**
+   * Sends picked items to the agent: each becomes a note (with its frame, box and the guideline
+   * it breaks) sent like any note, so Keep and Undo work as for notes.
+   */
+  'brand.send': {
+    params: z.object({ slug: z.string(), ids: z.array(z.string()).min(1) }),
+    result: z.object({ sent: z.number() }),
+  },
   'brand.stop': { params: z.object({ slug: z.string() }), result: z.object({ ok: z.boolean() }) },
   /** Ignores items (or stops ignoring them); ignoring carries over to later checks. */
   'brand.ignore': {

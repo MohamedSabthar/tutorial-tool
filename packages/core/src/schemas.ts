@@ -215,6 +215,18 @@ export const Annotation = z.object({
   comment: z.string(),
   status: z.enum(['open', 'sent', 'resolved']).default('open'),
   runId: z.string().optional(),
+  /**
+   * A brand check item sent to the agent as this note: its id, rule, the overlay or scene it is
+   * in, and its frame with the box drawn (relative to the project).
+   */
+  brand: z
+    .object({
+      item: z.string(),
+      rule: z.string(),
+      target: z.object({ id: z.string(), component: z.string() }).nullable(),
+      image: z.string().nullable(),
+    })
+    .optional(),
 });
 export type Annotation = z.infer<typeof Annotation>;
 

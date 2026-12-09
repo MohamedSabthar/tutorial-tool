@@ -3,6 +3,7 @@ import { mkdir } from 'node:fs/promises';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { WebSocketServer, type WebSocket } from 'ws';
 import {
+  BRAND_RULES,
   RpcError,
   partGoal,
   RpcRequest,
@@ -737,38 +738,44 @@ export async function startEngine(opts: EngineOptions): Promise<Engine> {
       });
       return { ...r, count: next.overlays.filter((o) => o.author === 'auto').length };
     },
-    'annotations.send': async ({ slug, ids }: { slug: string; ids?: string[] }) => {
-      const { timeline } = await timelines.get(slug);
-      const take = timeline.takes.at(-1);
-      const events = take ? await readEvents(store.dir(slug), take.events) : [];
-      const msg = await annotationMessage({
-        timeline,
-        projectDir: store.dir(slug),
-        events,
-        ...(ids ? { ids } : {}),
-      });
-      await workspace.ensure();
-      await runs.begin(slug, {
-        prompt: msg.ids
-          .map((id) => timeline.annotations.find((a) => a.id === id)?.comment ?? '')
-          .filter(Boolean)
-          .join(' · '),
-        annotationIds: msg.ids,
-      });
-      await agents.get(slug).send(msg.text, 'user', msg.images);
-      const session = agents.get(slug);
+    'annotations.send': async ({ slug, ids }: { slug: string; ids?: string[] }) => sendNotes(slug, ids),
+    'brand.send': async ({ slug, ids }: { slug: string; ids: string[] }) => {
+      const report = await brand.get(slug);
+      const items = (report?.items ?? []).filter((i) => ids.includes(i.id) && i.status === 'open');
+      if (!items.length) throw new RpcError('none of these items is open', 'bad_request');
+      const stamp = Date.now().toString(36);
+      const notes = items.map((i, k) => ({
+        id: `an-${stamp}${k}`,
+        t: Math.round(i.from * 1000) / 1000,
+        shape: i.box
+          ? {
+              kind: 'rect' as const,
+              x: i.box.x,
+              y: i.box.y,
+              w: Math.max(1, i.box.w),
+              h: Math.max(1, i.box.h),
+            }
+          : { kind: 'point' as const, x: 960, y: 540 },
+        comment: `Brand check: ${BRAND_RULES[i.rule].title}. ${i.message}`,
+        status: 'open' as const,
+        brand: { item: i.id, rule: i.rule, target: i.target, image: i.image },
+      }));
       await timelines.patch(
         slug,
-        msg.ids.flatMap((id) => {
-          const i = timeline.annotations.findIndex((a) => a.id === id);
-          return [
-            { op: 'replace' as const, path: `/annotations/${i}/status`, value: 'sent' },
-            { op: 'add' as const, path: `/annotations/${i}/runId`, value: session.runId },
-          ];
-        }),
-        { author: 'user', label: 'Send annotations to the agent' },
+        notes.map((n) => ({ op: 'add' as const, path: '/annotations/-', value: n })),
+        { author: 'user', label: 'Send brand check items to the agent' },
       );
-      return { sent: msg.ids.length, images: msg.images.length };
+      await sendNotes(
+        slug,
+        notes.map((n) => n.id),
+      );
+      await brand.setStatus(
+        slug,
+        items.map((i) => i.id),
+        'sent',
+        Object.fromEntries(items.map((i, k) => [i.id, notes[k]!.id])),
+      );
+      return { sent: notes.length };
     },
     'scenes.insert': async (p: {
       slug: string;
@@ -833,9 +840,24 @@ export async function startEngine(opts: EngineOptions): Promise<Engine> {
       run: await runs.get(slug, n),
       diff: await runs.diff(slug, n),
     }),
-    'runs.accept': async ({ slug, n }: { slug: string; n: number }) => runs.accept(slug, n),
-    'runs.reopen': async ({ slug, n }: { slug: string; n: number }) => runs.reopen(slug, n),
-    'runs.revert': async ({ slug, n }: { slug: string; n: number }) => runs.revert(slug, n),
+    'runs.accept': async ({ slug, n }: { slug: string; n: number }) => {
+      const r = await runs.accept(slug, n);
+      // Brand check items fixed by this run: measure them again (in the background).
+      void runNotes(slug, n)
+        .then((ids) => brand.recheck(slug, ids))
+        .catch(() => {});
+      return r;
+    },
+    'runs.reopen': async ({ slug, n }: { slug: string; n: number }) => {
+      const r = await runs.reopen(slug, n);
+      await brand.reopen(slug, await runNotes(slug, n)).catch(() => {});
+      return r;
+    },
+    'runs.revert': async ({ slug, n }: { slug: string; n: number }) => {
+      const r = await runs.revert(slug, n);
+      await brand.reopen(slug, await runNotes(slug, n)).catch(() => {});
+      return r;
+    },
     'runs.followUp': async ({ slug, n, text }: { slug: string; n: number; text: string }) => {
       const r = await runs.get(slug, n);
       const message = `Follow-up on run #${n}${r.annotationIds.length ? ' (the same annotations)' : ''}: ${text}`;
@@ -1386,6 +1408,46 @@ export async function startEngine(opts: EngineOptions): Promise<Engine> {
 
   function send(ws: WebSocket, msg: RpcReply) {
     ws.send(JSON.stringify(msg));
+  }
+
+  /** Sends notes to the agent as one message and marks them sent with its run. */
+  async function sendNotes(slug: string, ids?: string[]) {
+    const { timeline } = await timelines.get(slug);
+    const take = timeline.takes.at(-1);
+    const events = take ? await readEvents(store.dir(slug), take.events) : [];
+    const msg = await annotationMessage({
+      timeline,
+      projectDir: store.dir(slug),
+      events,
+      ...(ids ? { ids } : {}),
+    });
+    await workspace.ensure();
+    await runs.begin(slug, {
+      prompt: msg.ids
+        .map((id) => timeline.annotations.find((a) => a.id === id)?.comment ?? '')
+        .filter(Boolean)
+        .join(' · '),
+      annotationIds: msg.ids,
+    });
+    await agents.get(slug).send(msg.text, 'user', msg.images);
+    const session = agents.get(slug);
+    await timelines.patch(
+      slug,
+      msg.ids.flatMap((id) => {
+        const i = timeline.annotations.findIndex((a) => a.id === id);
+        return [
+          { op: 'replace' as const, path: `/annotations/${i}/status`, value: 'sent' },
+          { op: 'add' as const, path: `/annotations/${i}/runId`, value: session.runId },
+        ];
+      }),
+      { author: 'user', label: 'Send annotations to the agent' },
+    );
+    return { sent: msg.ids.length, images: msg.images.length };
+  }
+
+  /** The notes a run worked on. */
+  async function runNotes(slug: string, n: number): Promise<string[]> {
+    return (await runs.list(slug)).find((r) => r.n === n)?.annotationIds ?? [];
   }
 
   function broadcast<E extends RpcEvent>(event: E, data: RpcEventData<E>) {

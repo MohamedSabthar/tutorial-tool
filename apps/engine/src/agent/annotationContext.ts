@@ -1,9 +1,12 @@
 import { execFile } from 'node:child_process';
+import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import {
+  BRAND_RULES,
   buildTimeMap,
   RpcError,
   type Annotation,
+  type BrandRule,
   type Rect,
   type RecorderEvent,
   type Timeline,
@@ -140,6 +143,34 @@ function cropAround(mark: Rect, size: { w: number; h: number }): Rect {
   };
 }
 
+/** Where an overlay or scene component's code lives, for the agent. */
+export function componentSource(component: string, slug: string | null): string {
+  const [ns, name] = component.split(':') as [string, string];
+  if (ns === 'project') return `projects/${slug ?? '<slug>'}/scenes/${name}.tsx (or overlays/${name}.tsx)`;
+  if (ns === 'series') return `series/<series>/scenes/${name}.tsx (shared by the series' parts)`;
+  if (ns === 'workspace') return `scenes/${name}.tsx or overlays/${name}.tsx in the workspace`;
+  return `the built-in ${component}: change its props, or replace it with a component that follows the identity`;
+}
+
+function brandLines(
+  b: NonNullable<Annotation['brand']>,
+  screen: { x: number; y: number; w: number; h: number },
+  boxed: boolean,
+  slug: string,
+): string {
+  const rule = BRAND_RULES[b.rule as BrandRule];
+  return [
+    `This is a brand check finding: the video breaks the Choreo Labs demo-video identity (choreo-labs-demo-video-identity skill). Fix the cause so it follows the identity, not just this frame.`,
+    rule ? `Rule: ${rule.title}. The guideline says: ${rule.guideline}` : `Rule: ${b.rule}.`,
+    b.target
+      ? `It is in ${b.target.component} (id ${b.target.id}). Its code: ${componentSource(b.target.component, slug)}. Change the code (or its props on the timeline), then check it with check_scene or check_overlay until it passes.`
+      : 'It comes from the timeline itself (not one component): fix it with apply_timeline_patch.',
+    boxed ? `Where: ${box(screen)} on the 1920×1080 frame.` : '',
+  ]
+    .filter(Boolean)
+    .join('\n');
+}
+
 /**
  * One agent message for a batch of annotations: for each, the recorded frame with the marked
  * area outlined plus a close-up, the area in screen, stage and take pixels, the step and the
@@ -187,7 +218,19 @@ export async function annotationMessage(opts: {
     ];
     const pos = tm.toSource(a.t);
     const screen = shapeRect(a);
-    if (pos?.kind === 'recording' && take && fit) {
+    if (a.brand) {
+      // A brand check item: the composited frame (overlays and scenes drawn) with its box.
+      lines.push(brandLines(a.brand, screen, a.shape.kind === 'rect', path.basename(opts.projectDir)));
+      if (a.brand.image) {
+        const jpg = await readFile(path.join(opts.projectDir, a.brand.image)).catch(() => null);
+        if (jpg) {
+          images.push({ data: jpg.toString('base64'), mediaType: 'image/jpeg' });
+          lines.push(
+            `Image: the frame as it plays (overlays, scenes and captions drawn) with the problem boxed in Cobalt (image ${images.length} of this message).`,
+          );
+        }
+      }
+    } else if (pos?.kind === 'recording' && take && fit) {
       const cam = cameraAtTimeline(tl, fit, a.t);
       const { stage, source } = unproject(screen, cam, fit);
       const what = a.shape.kind === 'point' ? 'point' : 'region';

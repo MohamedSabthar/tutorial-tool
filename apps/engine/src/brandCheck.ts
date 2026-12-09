@@ -389,6 +389,40 @@ export class BrandCheck {
     return next;
   }
 
+  /**
+   * After the agent's fix is kept: measures each item sent as one of `noteIds` again, over its
+   * own time range, and marks it fixed (gone) or open (still there).
+   */
+  async recheck(slug: string, noteIds: string[]): Promise<void> {
+    const r = await this.get(slug);
+    const sent = (r?.items ?? []).filter((i) => i.noteId && noteIds.includes(i.noteId));
+    if (!r || !sent.length) return;
+    // A check running now measures them anyway.
+    if (this.running(slug)) return;
+    const tl = await this.deps.timeline(slug);
+    const duration = buildTimeMap(tl).duration;
+    const fixed: string[] = [];
+    const open: string[] = [];
+    for (const item of sent) {
+      const span = {
+        from: Math.max(0, item.from - 0.1),
+        to: Math.min(duration, Math.max(item.to, item.from + 1) + 0.1),
+      };
+      const { items } = await this.measure(slug, tl, span).catch(() => ({ items: null }));
+      if (!items) continue;
+      (items.some((f) => f.fingerprint === item.fingerprint) ? open : fixed).push(item.id);
+    }
+    if (fixed.length) await this.setStatus(slug, fixed, 'fixed');
+    if (open.length) await this.setStatus(slug, open, 'open');
+  }
+
+  /** Items sent as `noteIds` go back to open (the fix was undone or the note reopened). */
+  async reopen(slug: string, noteIds: string[]): Promise<void> {
+    const r = await this.get(slug);
+    const ids = (r?.items ?? []).filter((i) => i.noteId && noteIds.includes(i.noteId)).map((i) => i.id);
+    if (ids.length) await this.setStatus(slug, ids, 'open');
+  }
+
   /** Sets the status of items (sent with their notes, fixed, open again). */
   async setStatus(
     slug: string,

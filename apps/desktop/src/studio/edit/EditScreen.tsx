@@ -2163,6 +2163,24 @@ function Studio({ slug, preview }: { slug: string; preview: Preview | null }) {
               now={now}
               range={brandRange}
               onRange={setBrandRange}
+              {...(mock
+                ? {}
+                : {
+                    onSend: async (ids: string[]) => {
+                      if (!working)
+                        setSending(
+                          `Sending ${ids.length > 1 ? `${ids.length} brand items` : 'a brand item'}…`,
+                        );
+                      try {
+                        await client!.call('brand.send', { slug, ids });
+                        if (working) toast('Sent. The agent fixes them next.');
+                        else setSending('Sent. Starting the agent…');
+                      } catch (e) {
+                        setSending(null);
+                        throw e;
+                      }
+                    },
+                  })}
               onSeek={(t) => {
                 controls.pause();
                 controls.seek(t);

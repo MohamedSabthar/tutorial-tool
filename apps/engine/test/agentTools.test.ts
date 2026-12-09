@@ -478,6 +478,48 @@ describe('studio tools', () => {
     for (const im of m.images)
       expect(Buffer.from(im.data, 'base64').subarray(0, 2)).toEqual(Buffer.from([0xff, 0xd8]));
   });
+  it('sends a brand check item with its rule, the guideline, the component file and its frame', async () => {
+    const slug = ctx.slug;
+    const dir = store.dir(slug);
+    await mkdir(path.join(dir, '.studio/brand'), { recursive: true });
+    const jpg = execFileSync('ffmpeg', [
+      ...['-v', 'error', '-f', 'lavfi', '-i', 'color=c=white:s=64x36', '-frames:v', '1'],
+      ...['-f', 'image2pipe', '-vcodec', 'mjpeg', '-'],
+    ]);
+    await writeFile(path.join(dir, '.studio/brand/b1.jpg'), jpg);
+    await timelines.patch(
+      slug,
+      [
+        {
+          op: 'add',
+          path: '/annotations/-',
+          value: {
+            id: 'an-b1',
+            t: 12,
+            shape: { kind: 'rect', x: 200, y: 300, w: 400, h: 60 },
+            comment: 'Brand check: Font weight. "EMP-1042" is weight 500',
+            status: 'open',
+            brand: {
+              item: 'b1',
+              rule: 'weight',
+              target: { id: 'sc-4', component: 'project:MeetHrAgent' },
+              image: '.studio/brand/b1.jpg',
+            },
+          },
+        },
+      ],
+      { author: 'user' },
+    );
+    const { timeline } = await timelines.get(slug);
+    const m = await annotationMessage({ timeline, projectDir: dir, events: [], ids: ['an-b1'] });
+    expect(m.text).toContain('brand check finding');
+    expect(m.text).toContain('Rule: Wrong weight. The guideline says: Sora 400');
+    expect(m.text).toContain('project:MeetHrAgent (id sc-4)');
+    expect(m.text).toContain(`projects/${slug}/scenes/MeetHrAgent.tsx`);
+    expect(m.text).toContain('Where: {x: 200, y: 300, w: 400, h: 60}');
+    expect(m.images).toHaveLength(1);
+    expect(Buffer.from(m.images[0]!.data, 'base64').subarray(0, 2)).toEqual(Buffer.from([0xff, 0xd8]));
+  });
   it('finishes an explainer only after a passing full review of the scene as it is now', async () => {
     let stamp = 'v1';
     let ok = false;

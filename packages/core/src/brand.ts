@@ -247,6 +247,6 @@ export function stableJson(v: unknown): string {
 }
 
 /** The timeline as the brand check sees it: notes left out (sending items changes only those). */
-export function brandTimelineHash(tl: { annotations?: unknown }): string {
+export function brandTimelineHash(tl: object): string {
   return hashString(stableJson({ ...tl, annotations: [] }));
 }
