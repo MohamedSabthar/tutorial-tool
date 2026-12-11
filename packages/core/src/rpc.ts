@@ -267,7 +267,12 @@ export const rpcMethods = {
    * is saved. A range replaces only the items inside it.
    */
   'brand.check': {
-    params: z.object({ slug: z.string(), range: BrandRange.nullable().default(null) }),
+    params: z.object({
+      slug: z.string(),
+      range: BrandRange.nullable().default(null),
+      /** Also the agent's review by eye (one agent run). */
+      visual: z.boolean().default(false),
+    }),
     result: z.object({ started: z.boolean() }),
   },
   /**

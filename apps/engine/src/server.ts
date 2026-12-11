@@ -46,7 +46,7 @@ import { SeriesStore } from './series';
 import { findClaude } from './claudeCode';
 import { registerMedia } from './media';
 import { isUiPath, registerUi, resolveUiUrl } from './ui';
-import { Workspace } from './workspace';
+import { SEED_DIR, Workspace } from './workspace';
 import { Runner } from './runner';
 import { stepTimings } from './recording';
 import { readTimings } from './stepTiming';
@@ -58,6 +58,7 @@ import { studioServer } from './agent/mcp';
 import { loadCatalog } from './agent/catalog';
 import { modelFor, PipelineManager } from './pipeline/machine';
 import { SeriesPlanner } from './seriesPlanner';
+import { BrandEyes } from './brandEyes';
 import { SeriesContext } from './seriesContext';
 import { SeriesStarts } from './seriesStarts';
 import { WorkspaceGit } from './workspaceGit';
@@ -190,6 +191,27 @@ export async function startEngine(opts: EngineOptions): Promise<Engine> {
     },
     progress: (p) => broadcast('brand.progress', p),
     changed: (slug) => broadcast('brand.changed', { slug }),
+    eyes: new BrandEyes({
+      workspace: opts.workspace,
+      dir: (slug) => store.dir(slug),
+      render: (slug, times) => headless.render(slug, times),
+      claude: async () => {
+        const s = await store.readSettings();
+        return { executable: s.claudeExecutable ?? (await findClaude()), configDir: s.claudeConfigDir };
+      },
+      model: async () => {
+        const s = await store.readSettings();
+        return modelFor('qa', s.agentModel === 'custom' ? s.customModels : s.agentModel);
+      },
+      skills: async () =>
+        (await readdir(path.join(opts.workspace, '.claude', 'skills'), { withFileTypes: true }))
+          .filter((d) => d.isDirectory())
+          .map((d) => d.name),
+      kit: ((f) => (existsSync(f) ? f : null))(
+        path.resolve(SEED_DIR, '../../../../docs/video-identity/demo-video-kit.html'),
+      ),
+      activity: () => {},
+    }),
   });
   const runner = new Runner(
     store,
@@ -795,9 +817,17 @@ export async function startEngine(opts: EngineOptions): Promise<Engine> {
       report: await brand.get(slug),
       running: brand.running(slug),
     }),
-    'brand.check': async ({ slug, range }: { slug: string; range: { from: number; to: number } | null }) => {
+    'brand.check': async ({
+      slug,
+      range,
+      visual,
+    }: {
+      slug: string;
+      range: { from: number; to: number } | null;
+      visual?: boolean;
+    }) => {
       await store.open(slug);
-      brand.start(slug, range);
+      brand.start(slug, range, visual ?? false);
       return { started: true };
     },
     'brand.stop': async ({ slug }: { slug: string }) => {

@@ -24,6 +24,7 @@ import {
 } from '@studio/overlay-sdk';
 import { pointerClashes } from '@studio/overlays-core';
 import type { AuditedFrame, RenderedFrame } from '@studio/exporters/node';
+import type { BrandEyes } from './brandEyes';
 
 /**
  * The brand check: every frame of the video (or of a range the user gives) measured against the
@@ -44,6 +45,8 @@ export interface BrandCheckDeps {
   };
   progress(p: BrandProgress): void;
   changed(slug: string): void;
+  /** The agent's review by eye (optional, step 16.4). */
+  eyes?: Pick<BrandEyes, 'review'>;
 }
 
 /** Report items whose frame is drawn (the rest show without a picture). */
@@ -231,12 +234,12 @@ export class BrandCheck {
   }
 
   /** Starts a check in the background; progress and the saved report follow as events. */
-  start(slug: string, range: BrandRange | null): void {
+  start(slug: string, range: BrandRange | null, visual = false): void {
     if (this.jobs.has(slug)) throw new RpcError('a brand check is already running', 'bad_request');
     if (range && range.to <= range.from) throw new RpcError('the range ends before it starts', 'bad_request');
     const abort = new AbortController();
     this.jobs.set(slug, abort);
-    void this.run(slug, range, abort.signal)
+    void this.run(slug, range, visual, abort.signal)
       .catch((e: unknown) => {
         const stopped = abort.signal.aborted;
         this.deps.progress({
@@ -303,7 +306,7 @@ export class BrandCheck {
     return { items: spans.map((s) => spanItem(s, targets)), frames: times.length };
   }
 
-  private async run(slug: string, range: BrandRange | null, signal: AbortSignal) {
+  private async run(slug: string, range: BrandRange | null, visual: boolean, signal: AbortSignal) {
     const started = Date.now();
     const tl = await this.deps.timeline(slug);
     const duration = buildTimeMap(tl).duration;
@@ -318,6 +321,21 @@ export class BrandCheck {
       progress: (done, total) => say('measuring', done, total, `Measuring frame ${done} of ${total}`),
     });
 
+    // The agent's review by eye, when asked for.
+    let note: string | undefined;
+    if (visual) {
+      if (!this.deps.eyes) note = 'The review by eye is not available here.';
+      else {
+        const eye = await this.deps.eyes.review(slug, tl, span, {
+          whole: !range,
+          signal,
+          progress: (done, total, message) => say('reviewing', done, total, message),
+        });
+        found.push(...eye.items);
+        note = eye.note;
+      }
+    }
+
     // Keep the earlier report outside the range; carry over what the user did with each problem.
     const prev = await this.get(slug);
     const ignored = new Set(prev?.ignored ?? []);
@@ -329,7 +347,11 @@ export class BrandCheck {
         return { ...i, status: 'sent' as const, ...(old.noteId ? { noteId: old.noteId } : {}) };
       return i;
     });
-    const kept = range ? (prev?.items ?? []).filter((i) => i.to < span.from || i.from > span.to) : [];
+    const outside = (i: BrandItem) => i.to < span.from || i.from > span.to;
+    // Items by eye stay from an earlier review unless this run looked again (it costs a run).
+    const kept = (prev?.items ?? []).filter((i) =>
+      i.source === 'visual' ? !visual || outside(i) : range !== null && outside(i),
+    );
 
     // The first frame of each item, with its box drawn.
     const dir = path.join(this.deps.dir(slug), '.studio', 'brand');
@@ -352,7 +374,8 @@ export class BrandCheck {
       range,
       frames,
       durationMs: Date.now() - started,
-      visual: false,
+      visual,
+      ...(note ? { note } : {}),
       items: [...kept, ...items].sort((a, b) => a.from - b.from),
       ignored: [...ignored],
     };
@@ -404,6 +427,11 @@ export class BrandCheck {
     const fixed: string[] = [];
     const open: string[] = [];
     for (const item of sent) {
+      // Seen by eye: nothing to measure, so the kept fix counts.
+      if (item.source === 'visual') {
+        fixed.push(item.id);
+        continue;
+      }
       const span = {
         from: Math.max(0, item.from - 0.1),
         to: Math.min(duration, Math.max(item.to, item.from + 1) + 0.1),

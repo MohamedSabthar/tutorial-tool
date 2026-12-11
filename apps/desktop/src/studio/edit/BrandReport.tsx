@@ -18,6 +18,7 @@ import {
   ShellPanel,
   StatusPill,
   StripeProgress,
+  Switch,
 } from '@studio/ui';
 import { useEngine } from '../../engine';
 import { mmss } from './model';
@@ -127,6 +128,9 @@ export function BrandReport({
       ? { from: Math.min(range.from, range.to), to: Math.max(range.from, range.to) }
       : null;
 
+  // The review by eye costs an agent run, so it's off unless the user turns it on.
+  const [eyes, setEyes] = useState(false);
+
   const run = async () => {
     if (!client) return;
     setError(null);
@@ -135,7 +139,7 @@ export function BrandReport({
       return;
     }
     try {
-      await client.call('brand.check', { slug, range: span });
+      await client.call('brand.check', { slug, range: span, visual: eyes });
       setRunning(true);
       setProgress({ slug, state: 'measuring', done: 0, total: 1, message: 'Starting' });
     } catch (e) {
@@ -261,6 +265,13 @@ export function BrandReport({
               <p className="ed-s12 ed-muted">Or click or drag on the timeline to set where it ends.</p>
             </div>
           )}
+          <Switch label="Also review by eye (agent)" checked={eyes} onChange={setEyes} />
+          {eyes && (
+            <p className="ed-s12 ed-muted">
+              The agent looks at the key moments next to the identity guide and adds what it sees to the list.
+              It uses one agent run and a few minutes; it changes nothing.
+            </p>
+          )}
           <div className="ed-brand-row">
             {running ? (
               <Button size="sm" variant="danger" onClick={() => void client?.call('brand.stop', { slug })}>
@@ -289,6 +300,11 @@ export function BrandReport({
 
         {report && (
           <div className="ed-sec">
+            {report.note && (
+              <p className="ed-brand-stale ed-s12" role="status">
+                <Glyph name="warn" size={13} /> {report.note}
+              </p>
+            )}
             {stale && (
               <p className="ed-brand-stale ed-s12" role="status">
                 <Glyph name="warn" size={13} /> The video changed after this check. Check again to see it as
