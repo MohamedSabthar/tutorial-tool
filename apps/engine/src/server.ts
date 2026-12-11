@@ -31,6 +31,8 @@ import {
   CARD_LENGTH,
   refreshCards as refreshCardProps,
   withCards,
+  withSeriesCard,
+  CARD_SCENE,
   OPENER_CLOSER,
   withTransitionsAround,
   outputRemapper,
@@ -252,6 +254,31 @@ export async function startEngine(opts: EngineOptions): Promise<Engine> {
         fit: timing,
         explainers,
         docs,
+        seriesCard: async (card, on) => {
+          const plan = await cardPlan(store.dir(slug), (await store.open(slug)).project.title);
+          if (!plan.partTitle.part)
+            throw new RpcError(
+              'this video is not part of a series: it has no part title or So far',
+              'bad_request',
+            );
+          const component = card === 'part_title' ? CARD_SCENE.partTitle : CARD_SCENE.soFar;
+          const props = !on ? null : card === 'part_title' ? plan.partTitle : (plan.soFar ?? null);
+          if (on && !props)
+            throw new RpcError(
+              'no So far here: it is the first part, or the series has the So far card turned off',
+              'bad_request',
+            );
+          const name = card === 'part_title' ? 'part title' : 'So far recap';
+          await sceneEdit(
+            slug,
+            on ? `Add the ${name}` : `Remove the ${name}`,
+            (tl) => withSeriesCard(tl, component, props),
+            'agent',
+          );
+          return on
+            ? `The ${name} is in, right after the intro (${CARD_LENGTH[component]} s). Everything after it moved later.`
+            : `The ${name} is out.`;
+        },
         checkScene: async (sceneId) =>
           checkScene({
             workspace: opts.workspace,

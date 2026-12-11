@@ -43,6 +43,11 @@ export interface ToolContext {
   /** Final QA of the rendered video (see videoCheck.ts). */
   checkVideo(): Promise<VideoCheckResult>;
   explainers: Explainers;
+  /**
+   * Puts the series' part title or So far card right after the intro, with its props from the
+   * series (or takes it out); returns what happened.
+   */
+  seriesCard(card: 'part_title' | 'so_far', on: boolean): Promise<string>;
   docs: Pick<DocWriter, 'save'>;
   /** Called after a run registered a new take (reload the timeline everywhere). */
   onTake(): void;

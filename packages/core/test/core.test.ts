@@ -328,6 +328,7 @@ import {
   buildTimeMap as tmFor,
   voiceSpans as spansFor,
   identityLockIssue,
+  withSeriesCard,
 } from '../src/index';
 
 describe('explainer scenes in the timeline', () => {
@@ -409,25 +410,38 @@ describe('explainer scenes in the timeline', () => {
       end: { title: 'Debugging', part: 5, link: 'choreolabs.com/learn' },
       outro: false,
     };
-    const tl = withCards(base(), plan);
-    const kinds = tl.scenes.map((sc) => (sc.kind === 'explainer' ? sc.component : sc.kind));
-    expect(kinds).toEqual(['core:Intro', 'core:PartTitle', 'core:SoFar', 'recording', 'core:EndCard']);
-    // The brand wipe into the recording and the rise into the end card overlap their scenes.
-    expect(tl.transitions.map((t) => t.component)).toEqual(['core:BrandWipe', 'core:RiseUp']);
     const wipe = TRANSITION_LENGTH['core:BrandWipe']!;
     const rise = TRANSITION_LENGTH['core:RiseUp']!;
+    // The studio's cards: the intro (the brand reveal) and the closing card.
+    const cards = withCards(base(), plan);
+    const kindsOf = (t: typeof cards) =>
+      t.scenes.map((sc) => (sc.kind === 'explainer' ? sc.component : sc.kind));
+    expect(kindsOf(cards)).toEqual(['core:Intro', 'recording', 'core:EndCard']);
+    // The agent's series cards go after the intro, part title first, whatever order they come in.
+    const soFar = withSeriesCard(cards, 'core:SoFar', plan.soFar);
+    const tl = withSeriesCard(soFar, 'core:PartTitle', plan.partTitle);
+    expect(kindsOf(tl)).toEqual(['core:Intro', 'core:PartTitle', 'core:SoFar', 'recording', 'core:EndCard']);
+    // The brand wipe out of the opening and the rise into the end card overlap their scenes.
+    expect(tl.transitions.map((t) => t.component).sort()).toEqual(['core:BrandWipe', 'core:RiseUp']);
+    expect(tl.transitions.find((t) => t.component === 'core:BrandWipe')!.between[0]).toBe(tl.scenes[2]!.id);
     const lead =
       CARD_LENGTH['core:Intro']! + CARD_LENGTH['core:PartTitle']! + CARD_LENGTH['core:SoFar']! - wipe;
     expect(tmFor(tl).duration).toBeCloseTo(30 + lead + CARD_LENGTH['core:EndCard']! - rise, 3);
     // Everything on the recording moved with it.
     expect(tl.overlays.find((o) => o.id === 'late')!.start).toBeCloseTo(12 + lead, 3);
     expect(tl.captions[0]!.start).toBeCloseTo(15 + lead, 3);
-    // Running it again replaces the cards and their transitions; the last part ends on the outro.
-    const again = withCards(tl, { partTitle: plan.partTitle, outro: true });
-    const kinds2 = again.scenes.map((sc) => (sc.kind === 'explainer' ? sc.component : sc.kind));
-    expect(kinds2).toEqual(['core:Intro', 'core:PartTitle', 'recording', 'core:Outro']);
+    // Taking So far out closes the gap; the wipe leaves from the part title.
+    const noRecap = withSeriesCard(tl, 'core:SoFar', null);
+    expect(kindsOf(noRecap)).toEqual(['core:Intro', 'core:PartTitle', 'recording', 'core:EndCard']);
+    expect(noRecap.overlays.find((o) => o.id === 'late')!.start).toBeCloseTo(12 + 4.2 + 6.5 - wipe, 3);
+    // Running "Add opening and closing" again replaces the studio's cards and keeps the series cards.
+    const again = withCards(noRecap, { partTitle: plan.partTitle, outro: true });
+    expect(kindsOf(again)).toEqual(['core:Intro', 'core:PartTitle', 'recording', 'core:Outro']);
     expect(again.transitions).toHaveLength(2);
     expect(again.overlays.find((o) => o.id === 'late')!.start).toBeCloseTo(12 + 4.2 + 6.5 - wipe, 3);
+    // The agent's series cards keep the studio's intro, closing and wipe as they were.
+    expect(identityLockIssue(cards, tl)).toBeNull();
+    expect(identityLockIssue(tl, noRecap)).toBeNull();
     // A series change updates the cards' words in place.
     const renamed = refreshCards(again, {
       ...plan,

@@ -53,9 +53,9 @@ export async function seriesSection(
   );
   lines.push(
     '',
-    `Opening and closing: the video opens with the logo intro, the part title${
+    `Opening and closing: the studio opens the video with the logo intro (the brand reveal) and ends it on ${ctx.next && series.outputs.endCard ? 'an end card naming the next part' : 'the logo outro'}; don't make an intro or closing explainer of your own. Right after the intro you may put the part title${
       series.outputs.recapScene && ctx.number > 1 ? ' and a So far card listing the earlier parts' : ''
-    }, and ends on ${ctx.next && series.outputs.endCard ? 'an end card naming the next part' : 'the logo outro'}. The studio adds these; don't propose a title, recap or closing explainer of your own. Every part uses the same ground and the demo-video identity (choreo-labs-demo-video-identity skill).`,
+    } with series_card, where they help the viewer find their place (skip what the narration already does); don't design your own title or recap card. Every part uses the same ground and the demo-video identity (choreo-labs-demo-video-identity skill).`,
   );
   if (series.notes.trim())
     lines.push('', 'Series notes (names, sample data and words every part uses):', '', series.notes.trim());

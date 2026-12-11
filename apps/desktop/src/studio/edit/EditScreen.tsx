@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent as R
 import {
   cutGaps,
   OPENER_CLOSER,
+  SERIES_CARDS,
   editPiece as editPieceOn,
   sfxCues,
   voiceSpans,
@@ -817,8 +818,8 @@ function Studio({ slug, preview }: { slug: string; preview: Preview | null }) {
   const sceneLooks = useMemo(
     () =>
       Object.entries(registry)
-        // Openers and closers come from "Add opening and closing", not one by one.
-        .filter(([id, m]) => m.meta?.kind === 'scene' && !OPENER_CLOSER.has(id))
+        // Openers and closers come from "Add opening and closing"; the agent adds series cards.
+        .filter(([id, m]) => m.meta?.kind === 'scene' && !OPENER_CLOSER.has(id) && !SERIES_CARDS.has(id))
         .map(([id, m]) => {
           const d = (m.meta?.description ?? '').split(/(?<=\.)\s/)[0] ?? '';
           const own = !id.startsWith('core:');
@@ -1554,7 +1555,7 @@ function Studio({ slug, preview }: { slug: string; preview: Preview | null }) {
               </MenuItem>
               <MenuItem
                 icon="film"
-                hint="Intro, part title and So far first; the next part's end card or the outro last"
+                hint="The intro first; the next part's end card or the outro last"
                 onSelect={() => {
                   setMenu(false);
                   addCards();

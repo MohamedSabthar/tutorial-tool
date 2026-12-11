@@ -32,9 +32,9 @@ export async function seriesOf(projectDir: string): Promise<PartOfSeries | null>
 }
 
 /**
- * What a project's video opens and closes with: the intro, its part title (series line, title,
- * part number), So far on later parts, and the next part's end card, or the outro on the last
- * part (and on a video outside a series).
+ * What a project's video opens and closes with: the intro, and the next part's end card, or the
+ * outro on the last part (and on a video outside a series). Also what the agent's series cards
+ * show: the part title (series line, title, part number) and So far on later parts.
  */
 export async function cardPlan(projectDir: string, title: string): Promise<CardPlan> {
   const s = await seriesOf(projectDir);

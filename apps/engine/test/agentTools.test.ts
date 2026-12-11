@@ -91,6 +91,7 @@ beforeAll(async () => {
   timelines = new TimelineStore(store, (e) => changes.push(e));
   ctx = {
     slug: project.slug,
+    seriesCard: async () => '',
     store,
     timelines,
     catalog: () => loadCatalog(server, project.slug),

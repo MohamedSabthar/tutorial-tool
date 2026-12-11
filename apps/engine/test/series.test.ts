@@ -443,13 +443,14 @@ describe('designed explainers', () => {
     expect(await ex.storyboardInstruction(single.slug, job)).toContain('reuse a built-in or library scene');
   });
 
-  it('tells the agent the studio adds the opening and closing cards, So far only after part 1', async () => {
+  it('tells the agent the studio adds the intro and closing; the part title and So far (after part 1) are its own', async () => {
     const { seriesSection } = await import('../src/seriesContext');
     let s = applySeriesPlan(await store.create({ topic: 'x', product: 'p' }), plan);
     s = { ...s, parts: s.parts.map((p, i) => ({ ...p, project: `proj-${i + 1}` })) };
     const two = await seriesSection(s, 'p2', async () => null);
     expect(two).toContain('So far card');
-    expect(two).toContain("don't propose a title, recap or closing explainer");
+    expect(two).toContain("don't make an intro or closing explainer of your own");
+    expect(two).toContain('with series_card');
     expect(await seriesSection(s, 'p1', async () => null)).not.toContain('So far card');
     s = { ...s, outputs: { ...s.outputs, recapScene: false } };
     expect(await seriesSection(s, 'p2', async () => null)).not.toContain('So far card');

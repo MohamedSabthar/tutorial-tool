@@ -60,7 +60,7 @@ export interface EditBackend {
   /** Inserts an explainer scene at output time `at` (with transitions in and out, chosen by job). */
   insertScene: (at: number, component: string) => Promise<void>;
   removeScene: (sceneId: string) => Promise<void>;
-  /** Puts in the opening and closing cards (intro, part title, So far, end card or outro). */
+  /** Puts in the opening and closing cards (the intro, the end card or outro). */
   applyCards: (title: string) => Promise<void>;
   /** Rebuilds the automatic overlays (pointer, clicks, zooms); overlays added by hand stay. */
   autoOverlays: () => Promise<{ count: number }>;
@@ -72,7 +72,9 @@ export interface EditBackend {
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const unknownMethod = (e: unknown) =>
-  !!e && typeof e === 'object' && ((e as { code?: string }).code === 'unknown_method' || /unknown method/i.test(message(e)));
+  !!e &&
+  typeof e === 'object' &&
+  ((e as { code?: string }).code === 'unknown_method' || /unknown method/i.test(message(e)));
 
 /** Replaces the recording scenes' pieces with those of `after` (the engine moves overlays to follow). */
 function segmentsPatch(before: Timeline, after: Timeline): TimelinePatch {
@@ -89,7 +91,10 @@ export function useEngineBackend(slug: string, enabled: boolean): EditBackend {
   const tl = useTimeline(enabled ? slug : '');
   const [inflight, setInflight] = useState(0);
   const [error, setError] = useState<string | null>(null);
-  const [history, setHistory] = useState<{ undo: HistoryItem[]; redo: HistoryItem[] }>({ undo: [], redo: [] });
+  const [history, setHistory] = useState<{ undo: HistoryItem[]; redo: HistoryItem[] }>({
+    undo: [],
+    redo: [],
+  });
   // Older engines have no timeline.history: keep this window's own list instead.
   const local = useRef<HistoryItem[] | null>(null);
 
@@ -165,12 +170,17 @@ export function useEngineBackend(slug: string, enabled: boolean): EditBackend {
       track('Voice a step', async () => {
         const i = tl.timeline?.steps.findIndex((s) => s.id === stepId) ?? -1;
         if (i < 0) throw new Error('That step is gone.');
-        await tl.patch([{ op: 'replace', path: `/steps/${i}/narration`, value: text }], { label: 'Edit script' });
+        await tl.patch([{ op: 'replace', path: `/steps/${i}/narration`, value: text }], {
+          label: 'Edit script',
+        });
         await client!.call('vo.generate', { slug, stepIds: [stepId] });
       }),
     insertScene: (at, component) =>
-      track('Insert explainer', () => client!.call('scenes.insert', { slug, at: Math.round(at * 100) / 100, component })),
-    removeScene: (sceneId) => track('Remove explainer', () => client!.call('scenes.remove', { slug, sceneId })),
+      track('Insert explainer', () =>
+        client!.call('scenes.insert', { slug, at: Math.round(at * 100) / 100, component }),
+      ),
+    removeScene: (sceneId) =>
+      track('Remove explainer', () => client!.call('scenes.remove', { slug, sceneId })),
     applyCards: () => track('Add opening and closing', () => client!.call('cards.apply', { slug })),
     autoOverlays: async () => {
       let count = 0;
@@ -214,7 +224,11 @@ function insertWithTransitions(t: Timeline, at: number, component: string): Time
  * An in-memory copy of the project's timeline (read once from the engine) with its own undo.
  * Dev previews use it, so editing can be tried without writing anything to the workspace.
  */
-export function useMockBackend(slug: string, enabled: boolean, seed?: (t: Timeline) => Timeline): EditBackend {
+export function useMockBackend(
+  slug: string,
+  enabled: boolean,
+  seed?: (t: Timeline) => Timeline,
+): EditBackend {
   const { client, state } = useEngine();
   const [doc, setDoc] = useState<{
     timeline: Timeline | null;
@@ -293,25 +307,41 @@ export function useMockBackend(slug: string, enabled: boolean, seed?: (t: Timeli
       change('Edit the recording', (t) => ({
         ...t,
         scenes: t.scenes.map((s) =>
-          s.id === sceneId && s.kind === 'recording' ? { ...s, segments: editPieceOn(s.segments, index, edit) } : s,
+          s.id === sceneId && s.kind === 'recording'
+            ? { ...s, segments: editPieceOn(s.segments, index, edit) }
+            : s,
         ),
       })),
     moveLine: (id, at) =>
       change('Move voice-over', (t) => {
         const span = voiceSpans(t, buildTimeMap(t)).find((s) => s.line.id === id);
         const shift = span ? at - span.start : 0;
-        return { ...t, voice: t.voice.map((v) => (v.id === id ? { ...v, start: Math.max(0, v.start + shift), manual: true } : v)) };
+        return {
+          ...t,
+          voice: t.voice.map((v) =>
+            v.id === id ? { ...v, start: Math.max(0, v.start + shift), manual: true } : v,
+          ),
+        };
       }),
     // The preview never voices anything: the words change, the audio stays.
     revoice: (id, text) =>
-      change('Edit voice line', (t) => ({ ...t, voice: t.voice.map((v) => (v.id === id ? { ...v, text, manual: true } : v)) })),
+      change('Edit voice line', (t) => ({
+        ...t,
+        voice: t.voice.map((v) => (v.id === id ? { ...v, text, manual: true } : v)),
+      })),
     voiceStep: (stepId, text) =>
-      change('Edit script', (t) => ({ ...t, steps: t.steps.map((s) => (s.id === stepId ? { ...s, narration: text } : s)) })),
-    insertScene: (at, component) => change('Insert explainer', (t) => insertWithTransitions(t, at, component)),
+      change('Edit script', (t) => ({
+        ...t,
+        steps: t.steps.map((s) => (s.id === stepId ? { ...s, narration: text } : s)),
+      })),
+    insertScene: (at, component) =>
+      change('Insert explainer', (t) => insertWithTransitions(t, at, component)),
     removeScene: (sceneId) => change('Remove explainer', (t) => removeExplainerScene(t, sceneId)),
     // The preview can't read the series: the part title shows the tutorial's title, ending on the outro.
     applyCards: (title) =>
-      change('Add opening and closing', (t) => withCards(t, { partTitle: { series: '', title, part: 0 }, outro: true })),
+      change('Add opening and closing', (t) =>
+        withCards(t, { partTitle: { series: '', title, part: 0 }, outro: true }),
+      ),
     // The preview can't read the recording's clicks or re-time it: it reports what's there and changes nothing.
     autoOverlays: async () => {
       await new Promise((r) => setTimeout(r, 400));

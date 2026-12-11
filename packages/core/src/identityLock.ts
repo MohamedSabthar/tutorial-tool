@@ -1,18 +1,17 @@
-import { OPENER_CLOSER } from './cards';
+import { OPENER_CLOSER, openingEnd } from './cards';
 import type { Timeline } from './schemas';
 
 /**
  * The parts of a video that carry the demo-video identity and belong to the studio and the user,
- * never to the agent: the opening and closing cards (intro, part title, So far, end card, outro;
- * what they show, how long, and where they sit), the transitions into and out of them, the ground
- * and the freeze-zoom setting. Every video made by anyone opens, closes and sits on its ground
+ * never to the agent: the opening and closing cards (the intro, the end card or outro; what they
+ * show, how long, and where they sit), the transitions into the closing card and out of the
+ * opening (the intro and any series cards the agent put after it), the ground and the freeze-zoom
+ * setting. Every video made by anyone opens, closes and sits on its ground
  * the same way; the agent works on what is between.
  */
 
 const NAMES: Record<string, string> = {
   'core:Intro': 'the intro',
-  'core:PartTitle': 'the part title',
-  'core:SoFar': 'the So far recap',
   'core:EndCard': 'the end card',
   'core:Outro': 'the outro',
 };
@@ -37,14 +36,19 @@ function cards(tl: Timeline) {
   );
 }
 
-/** Each card's transitions by side and kind (not by neighbour: the agent may add a scene next to a card). */
-const cardTransitions = (tl: Timeline, ids: string[]) =>
-  Object.fromEntries(
+/**
+ * Each card's transitions by side and kind (not by neighbour: the agent may add a scene next to a
+ * card). The intro's way out is the opening's: series cards may sit between it and the wipe.
+ */
+const cardTransitions = (tl: Timeline, ids: string[]) => {
+  const intro = openingEnd(tl) >= 0 ? tl.scenes[0]!.id : null;
+  const last = intro ? tl.scenes[openingEnd(tl)]!.id : null;
+  return Object.fromEntries(
     ids.map((id) => [
       id,
       tl.transitions
         .flatMap((t) =>
-          t.between[0] === id
+          t.between[0] === (id === intro ? last : id)
             ? [`out ${t.component} ${t.duration}`]
             : t.between[1] === id
               ? [`in ${t.component} ${t.duration}`]
@@ -53,6 +57,7 @@ const cardTransitions = (tl: Timeline, ids: string[]) =>
         .sort(),
     ]),
   );
+};
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -90,5 +95,5 @@ export function identityLockIssue(before: Timeline, after: Timeline): string | n
   if (before.ground !== after.ground) problems.push(`changed the ground to ${after.ground}`);
   if (before.holdZoom !== after.holdZoom) problems.push('changed the freeze zoom setting');
   if (!problems.length) return null;
-  return `This change ${problems.join('; ')}. The opening and closing cards, their transitions, the ground and the freeze zoom are the demo-video identity: every video keeps them as the studio sets them, so the agent never changes them. Leave them as they are and change only what is between; if the user asks for a change there, tell them to make it in the editor.`;
+  return `This change ${problems.join('; ')}. The intro, the closing card, their transitions, the ground and the freeze zoom are the demo-video identity: every video keeps them as the studio sets them, so the agent never changes them. Leave them as they are and change only what is between (the part title and So far after the intro are yours: series_card); if the user asks for a change there, tell them to make it in the editor.`;
 }
