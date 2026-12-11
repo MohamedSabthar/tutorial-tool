@@ -351,6 +351,7 @@ export function redoPostInstruction(input: {
           ...input.explainers.map((e) => `- ${e.sceneId}: ${e.brief}`),
         ].join('\n')
       : '',
+    "The opening and closing cards (intro, part title, So far, end card, outro), their transitions, the ground and the freeze zoom are the studio's and locked: leave them, and place nothing before the opening or after the closing card. Scenes and overlays use tokens only (colours, fonts, eases and spacing from the SDK): check_scene and check_overlay lint them, so rewrite raw values in any scene you remake.",
     'When the speed-ups are back to normal and every explainer has a storyboard waiting for review, call stage_done. The pipeline waits for the explainers to be built, then voices and fits the timeline, handles silent stretches, runs the sync pass and QA.',
     done('post'),
   ]
