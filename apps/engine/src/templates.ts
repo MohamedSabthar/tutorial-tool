@@ -32,6 +32,7 @@ is the brief.
   - \`choreo-labs-demo-video-identity\`: marketing's motion identity for every video: the rules
     (SKILL.md), exact values (\`reference/tokens.json\`) and which built-in draws each animation
     (\`reference/components.md\`). Plan every overlay, explainer beat and transition against it.
+    It is the same for everyone and read-only: the app restores it, so never edit it.
   - \`overlay-authoring\`: writing overlay components.
   - \`explainer-authoring\`: writing and placing explainer scenes.
   - One folder per product (e.g. \`wso2-integrator\`, the integrator) with page objects in \`pages/\`,

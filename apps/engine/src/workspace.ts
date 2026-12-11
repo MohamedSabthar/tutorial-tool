@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process';
 import { constants } from 'node:fs';
-import { access, cp, mkdir, readdir, readFile, stat, writeFile } from 'node:fs/promises';
+import { access, cp, mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
@@ -42,6 +42,11 @@ const REPLACED_SKILLS = ['overlay-authoring', 'explainer-authoring'];
  */
 const MANAGED_SKILLS = [...REPLACED_SKILLS, 'choreo-labs-demo-video-identity'];
 const MANAGED_FILES = ['theme/brand.ts'];
+/**
+ * Skills that are the same for everyone and never edited in a workspace: the app's copy is put
+ * back whenever the workspace is checked (the agent's file tools are refused them too).
+ */
+export const LOCKED_SKILLS = ['choreo-labs-demo-video-identity'];
 /** Commits the app makes to seed files (anything else is someone's edit). */
 const SEED_COMMITS = new Set([
   'workspace: initialize knowledge base',
@@ -174,6 +179,8 @@ export class Workspace {
     if (await this.ensureIgnored()) added.push('.gitignore');
     if (await this.upgradeClaudeMd()) added.push('CLAUDE.md');
     if (added.length) await this.commit('workspace: add seed knowledge', added);
+    const restored = await this.restoreLocked();
+    if (restored.length) await this.commit('workspace: restore the identity guide', restored);
     const updated = await this.refreshManaged();
     if (await this.addSkillsToClaudeMd()) updated.push('CLAUDE.md');
     if (updated.length) await this.commit('workspace: update seed knowledge', updated);
@@ -185,6 +192,49 @@ export class Workspace {
       (await exists(path.join(this.root, IDENTITY_MARKER))) ||
       (await exists(path.join(this.root, IMPORT_MARKER)))
     );
+  }
+
+  /**
+   * Puts the locked skills back to the app's copy: changed or missing files rewritten, extra
+   * files removed. Returns the paths it touched.
+   */
+  private async restoreLocked(): Promise<string[]> {
+    if (!(await this.identityEra())) return [];
+    const out: string[] = [];
+    for (const skill of LOCKED_SKILLS) {
+      const dir = `.claude/skills/${skill}`;
+      if (!(await exists(path.join(SEED_DIR, dir)))) continue;
+      const files = async (root: string, rel: string): Promise<string[]> => {
+        const entries = await readdir(path.join(root, rel), { withFileTypes: true }).catch(() => []);
+        const found: string[] = [];
+        for (const e of entries) {
+          const child = `${rel}/${e.name}`;
+          if (e.isDirectory()) found.push(...(await files(root, child)));
+          else found.push(child);
+        }
+        return found;
+      };
+      const wanted = await files(SEED_DIR, dir);
+      for (const rel of wanted) {
+        const content = await readFile(path.join(SEED_DIR, rel));
+        const file = path.join(this.root, rel);
+        const have = await readFile(file).catch(() => null);
+        if (have?.equals(content)) continue;
+        await mkdir(path.dirname(file), { recursive: true });
+        await writeFile(file, content);
+        out.push(rel);
+      }
+      const keep = new Set(wanted);
+      let removed = false;
+      for (const rel of await files(this.root, dir))
+        if (!keep.has(rel)) {
+          await rm(path.join(this.root, rel), { force: true });
+          removed = true;
+        }
+      // The folder, not the removed files: one that was never committed matches no pathspec.
+      if (removed) out.push(dir);
+    }
+    return out;
   }
 
   /**

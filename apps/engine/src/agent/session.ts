@@ -15,6 +15,7 @@ import { AgentEvent, type AgentEventInput, type AgentState, type AgentStatus } f
 import { AsyncQueue } from './queue';
 import { normalize, summarizeInput } from './events';
 import { INSTALL_CLAUDE } from '../claudeCode';
+import { LOCKED_SKILLS } from '../workspace';
 
 export interface AgentSettings {
   /** Claude Code model id or alias. Undefined lets Claude Code choose. */
@@ -91,6 +92,8 @@ export function lockedFile(workspace: string, tool: string, input: Record<string
   const rel = path.relative(path.resolve(workspace), path.resolve(file));
   if (!rel || rel.startsWith('..') || path.isAbsolute(rel)) return null;
   const parts = rel.split(path.sep);
+  if (parts[0] === '.claude' && parts[1] === 'skills' && LOCKED_SKILLS.includes(parts[2] ?? ''))
+    return 'The demo-video identity guide is the same for every video and everyone: read it, never edit it. Put a lesson in CLAUDE.md or another skill instead.';
   if (parts[0] === 'projects' && (parts[2] === 'tutorial.json' || parts[2] === '.studio'))
     return parts[2] === 'tutorial.json'
       ? 'tutorial.json changes only through apply_timeline_patch and the other studio tools (they keep undo, and the opening and closing cards, ground and freeze zoom as the studio sets them).'

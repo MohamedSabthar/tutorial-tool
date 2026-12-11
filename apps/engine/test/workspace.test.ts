@@ -190,6 +190,36 @@ describe('workspace upgrades', () => {
   });
 });
 
+describe('the identity guide', () => {
+  it("is put back to the app's copy, even after someone edits it, in identity workspaces only", async () => {
+    const dir = path.join(await mkdtemp(path.join(os.tmpdir(), 'studio-locked-')), 'ws');
+    const ws = new Workspace(dir);
+    await ws.init();
+    const { execFileSync } = await import('node:child_process');
+    const commit = (message: string) =>
+      execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qam', message], {
+        cwd: dir,
+      });
+    const guide = path.join(dir, '.claude/skills/choreo-labs-demo-video-identity/SKILL.md');
+    const extra = path.join(dir, '.claude/skills/choreo-labs-demo-video-identity/mine.md');
+    const seeded = await readFile(guide, 'utf8');
+    await writeFile(guide, 'Use any colour you like.\n');
+    commit('skills: my own identity');
+    await writeFile(extra, 'extra rules\n');
+
+    await rm(path.join(dir, '.studio/video-identity'));
+    await ws.ensure();
+    expect(await readFile(guide, 'utf8')).toBe('Use any colour you like.\n');
+
+    await writeFile(path.join(dir, '.studio/video-identity'), '1\n');
+    await ws.ensure();
+    expect(await readFile(guide, 'utf8')).toBe(seeded);
+    await expect(readFile(extra, 'utf8')).rejects.toThrow();
+    expect((await ws.log(5)).map((c) => c.subject)).toContain('workspace: restore the identity guide');
+    await rm(path.dirname(dir), { recursive: true, force: true });
+  });
+});
+
 describe('starting from an older workspace', () => {
   it('copies projects, series and product skills once, takes design skills from the seed, and never writes to the old one', async () => {
     const { execFileSync } = await import('node:child_process');

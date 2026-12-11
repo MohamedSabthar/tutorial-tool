@@ -127,6 +127,10 @@ describe('lockedFile', () => {
     expect(locked('Edit', '/w/projects/demo/.studio/brand-check.json')).toMatch(/studio's own/);
     expect(locked('Read', '/w/projects/demo/tutorial.json')).toBeNull();
     expect(locked('Edit', '/w/projects/demo/script.spec.ts')).toBeNull();
+    expect(locked('Edit', '/w/.claude/skills/choreo-labs-demo-video-identity/SKILL.md')).toMatch(
+      /never edit/,
+    );
+    expect(locked('Edit', '/w/.claude/skills/explainer-authoring/SKILL.md')).toBeNull();
   });
 });
 
