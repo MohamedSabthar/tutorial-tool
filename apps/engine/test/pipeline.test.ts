@@ -645,6 +645,7 @@ describe('PipelineManager', () => {
   it('redoes post-production on a recorded take: reopens explainers, waits for them, then QA', async () => {
     let pending = 1;
     let reopened = 0;
+    let drafted = false;
     const { p, sent, modes } = make(
       async (p, stage) => {
         if (stage === 'plan') {
@@ -655,6 +656,9 @@ describe('PipelineManager', () => {
           done(p, 'post');
           // The user approves the storyboard and the agent builds it a moment later.
           setTimeout(() => (pending = 0), 20);
+        } else if (stage === 'redo drafts') {
+          drafted = true;
+          done(p, 'post');
         } else if (stage === 'retro') done(p, 'retro');
       },
       [true, true],
@@ -666,7 +670,10 @@ describe('PipelineManager', () => {
             return [{ sceneId: 'sc-1', brief: 'How it fits together' }];
           },
           pending: async () => ({ storyboarding: 0, review: pending, building: 0 }),
+          // The first stage_done comes without a passing draft; the agent is sent back once.
+          undrafted: async () => (drafted ? [] : [{ sceneId: 'sc-1', failed: false }]),
         },
+        styleReferences: async () => ['projects/part-1/scenes/RoadAhead.tsx'],
         speedPieces: async () => [{ from: 4, to: 9, rate: 2, manual: false }],
       },
     );
@@ -693,6 +700,10 @@ describe('PipelineManager', () => {
     const redo = sent.find((t) => t.startsWith('[Pipeline · redo post-production]'));
     expect(redo).toContain('- sc-1: How it fits together');
     expect(redo).toContain('0:04.0–0:09.0 at 2×');
+    expect(redo).toContain('projects/part-1/scenes/RoadAhead.tsx');
+    expect(sent.find((t) => t.startsWith('[Pipeline · redo drafts]'))).toContain(
+      '- sc-1: no check_scene since',
+    );
     expect(last().history.map((h) => h.stage)).toEqual(expect.arrayContaining(['post', 'qa']));
   });
 

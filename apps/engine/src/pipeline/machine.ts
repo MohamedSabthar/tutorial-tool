@@ -43,6 +43,7 @@ import {
   polishInstruction,
   postInstruction,
   qaInstruction,
+  redoDraftsInstruction,
   redoPostInstruction,
   syncInstruction,
   repairInstruction,
@@ -82,7 +83,14 @@ export interface PipelineDeps {
       note: string,
     ): Promise<{ sceneId: string; brief: string; storyboard?: unknown }[]>;
     pending(slug: string): Promise<{ storyboarding: number; review: number; building: number }>;
+    /** Of these scenes, the storyboards waiting for review without a passing check_scene draft. */
+    undrafted?(slug: string, sceneIds: string[]): Promise<{ sceneId: string; failed: boolean }[]>;
   };
+  /**
+   * Scene files (workspace-relative) of the other parts of this project's series already made in
+   * the current style (with the opening and closing cards): the look a redo follows.
+   */
+  styleReferences?(slug: string): Promise<string[]>;
   /** Pieces of the recording played faster than recorded (output seconds), for the redo. */
   speedPieces?(slug: string): Promise<{ from: number; to: number; rate: number; manual: boolean }[]>;
   /** Stretches of the video still playing with no voice (after the voice-over and fit). */
@@ -1379,6 +1387,7 @@ export class PipelineManager {
                 'Made again under the current rules: good motion graphics (relevant and relatable), the demo-video identity, and a full-frame review before it is done. Keep the idea; redesign what does not meet the rules.',
               )) ?? [];
             const speeds = (await this.deps.speedPieces?.(slug).catch(() => [])) ?? [];
+            const references = (await this.deps.styleReferences?.(slug).catch(() => [])) ?? [];
             // After a restart, storyboards already waiting for review need nothing from the agent.
             if (jobs.length || speeds.length)
               await this.agentStageWithHelp(
@@ -1388,8 +1397,28 @@ export class PipelineManager {
                 redoPostInstruction({
                   explainers: jobs.map((j) => ({ sceneId: j.sceneId, brief: j.brief })),
                   speeds,
+                  references,
                 }),
               );
+            // stage_done isn't enough: each reopened explainer needs a draft that passed
+            // check_scene (the tokens lint and the brand check), or its card shows nothing new.
+            const ids = jobs.map((j) => j.sceneId);
+            for (let tries = 0; ids.length && this.deps.explainers?.undrafted; tries++) {
+              const missing = await this.deps.explainers.undrafted(slug, ids);
+              if (!missing.length) break;
+              let extra = '';
+              if (tries >= 2) {
+                const d = await this.gate(slug, live, {
+                  stage: 'post',
+                  kind: 'help',
+                  title: 'Some explainers have no passing draft',
+                  text: `The agent saved storyboards for ${missing.map((m) => m.sceneId).join(', ')} but no draft of them passed check_scene. Tell it what to change, or continue to review them as they are.`,
+                });
+                if (d.kind !== 'revise') break;
+                extra = d.feedback;
+              }
+              await this.agentStageWithHelp(slug, live, 'post', redoDraftsInstruction(missing, extra));
+            }
             // The user approves each storyboard in the Studio; the agent builds it. Wait for all.
             for (;;) {
               const p = await this.deps.explainers?.pending(slug);

@@ -31,6 +31,7 @@ import {
   CARD_LENGTH,
   refreshCards as refreshCardProps,
   withCards,
+  OPENER_CLOSER,
   withTransitionsAround,
   outputRemapper,
   remapOutputItems,
@@ -559,6 +560,23 @@ export async function startEngine(opts: EngineOptions): Promise<Engine> {
     explainers: {
       reopenAll: (slug, note) => explainers.reopenAll(slug, note),
       pending: (slug) => explainers.pending(slug),
+      undrafted: (slug, ids) => explainers.undrafted(slug, ids),
+    },
+    styleReferences: async (slug) => {
+      // Other parts of the series that have the opening and closing cards (made in the identity).
+      const series = (await store.open(slug)).project.series?.slug;
+      if (!series) return [];
+      const out: string[] = [];
+      for (const p of await store.list()) {
+        if (p.slug === slug || p.series?.slug !== series) continue;
+        const { timeline } = await timelines.get(p.slug).catch(() => ({ timeline: null }));
+        if (!timeline?.scenes.some((sc) => sc.kind === 'explainer' && OPENER_CLOSER.has(sc.component)))
+          continue;
+        for (const sc of timeline.scenes)
+          if (sc.kind === 'explainer' && sc.component.startsWith('project:'))
+            out.push(`projects/${p.slug}/scenes/${sc.component.slice('project:'.length)}.tsx`);
+      }
+      return [...new Set(out)];
     },
     speedPieces: async (slug) => {
       const { timeline } = await timelines.get(slug);

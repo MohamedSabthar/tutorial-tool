@@ -85,7 +85,7 @@ export function explainerTools(ctx: ToolContext) {
       async ({ sceneId, frames }) => {
         try {
           const r = await ctx.checkScene(sceneId);
-          await ctx.explainers.attachFrames(ctx.slug, sceneId, r.frames);
+          await ctx.explainers.attachFrames(ctx.slug, sceneId, r.frames, r.ok);
           if (frames === 'all') reviews.set(`${ctx.slug}/${sceneId}`, { stamp: r.stamp, ok: r.ok });
           const lines = [
             r.ok

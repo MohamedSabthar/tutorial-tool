@@ -29,6 +29,11 @@ export const ExplainerJob = z.object({
   storyboard: Storyboard.nullable().default(null),
   /** Beat id → project-relative PNG of a rough frame (from check_scene). */
   frames: z.record(z.string(), z.string()).default({}),
+  /**
+   * The last check_scene of the draft since its storyboard or component last changed (null: none
+   * yet). A redo's post-production isn't done until each reopened explainer has a passing one.
+   */
+  draft: z.object({ ok: z.boolean(), at: z.number() }).nullable().default(null),
   feedback: z.string().default(''),
   summary: z.string().default(''),
   createdAt: z.number(),

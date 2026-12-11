@@ -175,7 +175,7 @@ export class Explainers {
       narration: storyboard.beats.map((b) => b.narration),
       beats: storyboard.beats.map((b, i) => ({ id: b.id, at: `vo:${i}` as const })),
     });
-    return this.update(slug, sceneId, { storyboard, status: 'review', feedback: '' });
+    return this.update(slug, sceneId, { storyboard, status: 'review', feedback: '', draft: null });
   }
 
   private async patchScene(slug: string, sceneId: string, fields: Partial<ExplainerScene>) {
@@ -235,6 +235,10 @@ export class Explainers {
       ...(input.narration ? { narration: input.narration } : {}),
       ...(input.beats ? { beats: input.beats } : {}),
     });
+    // A new component or props needs a new check_scene before the draft counts.
+    const job = (await this.list(slug)).find((j) => j.sceneId === sceneId);
+    if (job && (job.status === 'storyboarding' || job.status === 'review'))
+      await this.update(slug, sceneId, { draft: null });
     const beatsNote = entry.beats?.length
       ? ` It animates on the beats ${entry.beats.join(', ')}${input.beats ? '' : ' (one per narration line)'}.`
       : '';
@@ -242,7 +246,12 @@ export class Explainers {
   }
 
   /** check_scene results during the storyboard: keep one frame per beat for the review cards. */
-  async attachFrames(slug: string, sceneId: string, frames: { beat: string | null; png: Buffer }[]) {
+  async attachFrames(
+    slug: string,
+    sceneId: string,
+    frames: { beat: string | null; png: Buffer }[],
+    ok?: boolean,
+  ) {
     const job = (await this.list(slug)).find((j) => j.sceneId === sceneId);
     if (!job || (job.status !== 'storyboarding' && job.status !== 'review')) return;
     const dir = path.join(this.deps.store.dir(slug), '.studio', 'explainers', sceneId);
@@ -254,7 +263,10 @@ export class Explainers {
       await writeFile(path.join(this.deps.store.dir(slug), rel), f.png);
       out[f.beat] = rel;
     }
-    if (Object.keys(out).length) await this.update(slug, sceneId, { frames: out });
+    await this.update(slug, sceneId, {
+      ...(Object.keys(out).length ? { frames: out } : {}),
+      ...(ok === undefined ? {} : { draft: { ok, at: Date.now() } }),
+    });
   }
 
   /** The user edits a beat's narration on a storyboard card. */
@@ -301,11 +313,29 @@ export class Explainers {
   async reopenAll(slug: string, note: string): Promise<ExplainerJob[]> {
     const open: ExplainerJob[] = [];
     for (const job of await this.list(slug)) {
+      // The old frames go: the review cards show only the new draft.
       if (job.status === 'done')
-        open.push(await this.update(slug, job.sceneId, { status: 'storyboarding', feedback: note }));
+        open.push(
+          await this.update(slug, job.sceneId, {
+            status: 'storyboarding',
+            feedback: note,
+            frames: {},
+            draft: null,
+          }),
+        );
       else if (job.status === 'storyboarding') open.push(job);
     }
     return open;
+  }
+
+  /**
+   * Of these scenes, the storyboards waiting for review without a draft that passed check_scene
+   * (none run since the storyboard or component changed, or the last one failed).
+   */
+  async undrafted(slug: string, sceneIds: string[]): Promise<{ sceneId: string; failed: boolean }[]> {
+    return (await this.list(slug))
+      .filter((j) => sceneIds.includes(j.sceneId) && j.status === 'review' && !j.draft?.ok)
+      .map((j) => ({ sceneId: j.sceneId, failed: !!j.draft }));
   }
 
   /** How many explainers are still being made, by status (storyboarding, review, building). */

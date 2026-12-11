@@ -333,6 +333,8 @@ export function silenceLine(s: Silence): string {
 export function redoPostInstruction(input: {
   explainers: { sceneId: string; brief: string }[];
   speeds: { from: number; to: number; rate: number; manual: boolean }[];
+  /** Scene files of other parts of the series already made in the current style. */
+  references?: string[];
 }): string {
   return [
     '[Pipeline · redo post-production]',
@@ -347,12 +349,39 @@ export function redoPostInstruction(input: {
       : '',
     input.explainers.length
       ? [
-          "Explainers: make each of these again, following the explainer-authoring skill as it is now (good motion graphics, relevant and relatable; the demo-video identity; the full-frame review before explainer_done). Keep each one's idea and place, and start from its last storyboard (it is in the explainer job), but redesign what does not meet the rules. For each: save_storyboard, a rough draft with set_explainer, check_scene for a frame per beat, then stop. The user approves each storyboard in the Studio, and you build it then.",
+          "Explainers: make each of these again, following the explainer-authoring skill as it is now (good motion graphics, relevant and relatable; the demo-video identity; the full-frame review before explainer_done). Keep each one's idea and place, and start from its last storyboard (it is in the explainer job), but its look is new: the current scene files were made under the old rules, so don't point the storyboard at them unchanged. Write a new version of each (rewrite a project: or series: scene in place, or write a new one) on the video's ground, in the identity. For each: save_storyboard, a rough draft with set_explainer, check_scene until it passes (that gives the review card a frame per beat), then go on to the next. The pipeline doesn't accept stage_done until every one has a passing draft. The user approves each storyboard in the Studio, and you build it then.",
+          ...(input.references?.length
+            ? [
+                `For the look, read these scenes from parts of this series already made in the current style, and match them (layout, type, colour, motion), without copying their content:\n${input.references.map((r) => `  - ${r}`).join('\n')}`,
+              ]
+            : []),
           ...input.explainers.map((e) => `- ${e.sceneId}: ${e.brief}`),
         ].join('\n')
       : '',
     "The opening and closing cards (intro, part title, So far, end card, outro), their transitions, the ground and the freeze zoom are the studio's and locked: leave them, and place nothing before the opening or after the closing card. Scenes and overlays use tokens only (colours, fonts, eases and spacing from the SDK): check_scene and check_overlay lint them, so rewrite raw values in any scene you remake.",
-    'When the speed-ups are back to normal and every explainer has a storyboard waiting for review, call stage_done. The pipeline waits for the explainers to be built, then voices and fits the timeline, handles silent stretches, runs the sync pass and QA.',
+    'When the speed-ups are back to normal and every explainer has a storyboard and a draft that passed check_scene, call stage_done. The pipeline waits for the explainers to be built, then voices and fits the timeline, handles silent stretches, runs the sync pass and QA.',
+    done('post'),
+  ]
+    .filter(Boolean)
+    .join('\n\n');
+}
+
+/** A redo's stage_done came with storyboards that have no passing draft: make them. */
+export function redoDraftsInstruction(
+  missing: { sceneId: string; failed: boolean }[],
+  feedback = '',
+): string {
+  return [
+    '[Pipeline · redo drafts]',
+    'These storyboards are waiting for review without a draft that passed check_scene, so the user has nothing new to look at:',
+    missing
+      .map(
+        (m) =>
+          `- ${m.sceneId}: ${m.failed ? 'its last check_scene failed; fix what it reported' : 'no check_scene since its storyboard or component changed'}`,
+      )
+      .join('\n'),
+    'For each: write the new version of its scene in the current style (tokens only, the identity), set_explainer to it, and run check_scene until it passes. Keep the storyboard unless the draft shows it needs a change (then save_storyboard again and re-check).',
+    feedback ? `The user adds:\n\n${feedback}` : '',
     done('post'),
   ]
     .filter(Boolean)

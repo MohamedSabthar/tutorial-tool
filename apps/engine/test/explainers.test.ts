@@ -143,6 +143,26 @@ describe('Explainers', () => {
     expect((await ex.get(slug, job.sceneId)).status).toBe('done');
   });
 
+  it('tracks the draft: check_scene results count until the storyboard or component changes; a redo clears it', async () => {
+    const job = await ex.start(slug, 10, 'explain listeners', false);
+    const board = { title: 'Listeners', beats: [{ id: 'a', narration: 'One.' }] };
+    await ex.saveStoryboard(slug, job.sceneId, board);
+    expect(await ex.undrafted(slug, [job.sceneId])).toEqual([{ sceneId: job.sceneId, failed: false }]);
+    await ex.attachFrames(slug, job.sceneId, [{ beat: 'a', png: Buffer.from('x') }], false);
+    expect(await ex.undrafted(slug, [job.sceneId])).toEqual([{ sceneId: job.sceneId, failed: true }]);
+    await ex.attachFrames(slug, job.sceneId, [{ beat: 'a', png: Buffer.from('x') }], true);
+    expect(await ex.undrafted(slug, [job.sceneId])).toEqual([]);
+    await ex.setScene(slug, job.sceneId, { component: 'core:BlueprintFlow', props: { title: 'Flow' } });
+    expect(await ex.undrafted(slug, [job.sceneId])).toHaveLength(1);
+    await ex.attachFrames(slug, job.sceneId, [], true);
+    await ex.saveStoryboard(slug, job.sceneId, board);
+    expect(await ex.undrafted(slug, [job.sceneId])).toHaveLength(1);
+    await ex.attachFrames(slug, job.sceneId, [{ beat: 'a', png: Buffer.from('x') }], true);
+    await ex.done(slug, job.sceneId, 'Built');
+    const [again] = await ex.reopenAll(slug, 'redo');
+    expect(again).toMatchObject({ status: 'storyboarding', frames: {}, draft: null });
+  });
+
   it('revising re-asks for a storyboard with the feedback; cancelling removes the scene', async () => {
     const job = await ex.start(slug, 10, 'explain listeners', false);
     expect(sent).toEqual([]);
