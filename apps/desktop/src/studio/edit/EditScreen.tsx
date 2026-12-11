@@ -244,7 +244,10 @@ function Studio({ slug, preview }: { slug: string; preview: Preview | null }) {
   // "Cut a part out": starts at the playhead, the end is set on the timeline.
   const [cut, setCut] = useState<{ from: number; to: number | null } | null>(null);
   /** The brand check panel, and the range it checks (drawn on the timeline), or null for all. */
-  const [brandOpen, setBrandOpen] = useState(false);
+  // `?brand=1` (the export screen's link) opens the brand check.
+  const [brandOpen, setBrandOpen] = useState(
+    () => new URLSearchParams(window.location.hash.split('?')[1] ?? '').get('brand') === '1',
+  );
   const [brandRange, setBrandRange] = useState<{ from: number; to: number | null } | null>(null);
   const [pieceBusy, setPieceBusy] = useState(false);
   const [full, setFull] = useFullscreen();

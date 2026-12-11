@@ -238,6 +238,18 @@ export function ExportScreen({ slug }: { slug: string }) {
   }, [client, conn, slug, preview]);
   const brandOpen = brand ? brand.items.filter((i) => i.status === 'open').length : 0;
   const brandStale = !!brand && !!tl.timeline && brandTimelineHash(tl.timeline) !== brand.timelineHash;
+  // Why the video may not match the identity yet: export asks once more before it starts.
+  const brandWarning =
+    brand === undefined || preview
+      ? null
+      : brand === null
+        ? 'This video has no brand check yet. Run it in the editor so it looks like every other video.'
+        : brandStale
+          ? 'The brand check is from before your last edits. Check again in the editor.'
+          : brandOpen
+            ? `The brand check has ${brandOpen} problem${brandOpen === 1 ? '' : 's'} still to fix.`
+            : null;
+  const [brandAsked, setBrandAsked] = useState(false);
 
   useEffect(() => {
     if (!client || conn !== 'open') return;
@@ -306,6 +318,12 @@ export function ExportScreen({ slug }: { slug: string }) {
   };
   const start = () => {
     if (preview) return;
+    // A first click with brand problems only asks; the second exports anyway.
+    if (brandWarning && !brandAsked) {
+      setBrandAsked(true);
+      return;
+    }
+    setBrandAsked(false);
     setPace(null);
     setFrame(null);
     act(() => client!.call('export.start', { slug, settings }));
@@ -437,13 +455,18 @@ export function ExportScreen({ slug }: { slug: string }) {
                   {brand !== undefined && (
                     <li>
                       {brand === null ? (
-                        <StatusPill>Brand check not run</StatusPill>
+                        <StatusPill tone="warning" icon="warn">
+                          No brand check yet
+                        </StatusPill>
                       ) : brandOpen ? (
                         <StatusPill tone="warning" icon="warn">
                           Brand check: {brandOpen} to fix{brandStale ? ' (before your last edits)' : ''}
                         </StatusPill>
                       ) : (
-                        <StatusPill tone={brandStale ? 'neutral' : 'positive'} icon="check">
+                        <StatusPill
+                          tone={brandStale ? 'warning' : 'positive'}
+                          icon={brandStale ? 'warn' : 'check'}
+                        >
                           Brand check passed{brandStale ? ' before your last edits' : ''}
                         </StatusPill>
                       )}
@@ -638,8 +661,22 @@ export function ExportScreen({ slug }: { slug: string }) {
                     aria-describedby={why ? 'xp-why' : undefined}
                   >
                     <Glyph name="upload" size={14} />
-                    {plan?.resumable ? 'Resume export' : job?.state === 'done' ? 'Export again' : 'Export'}
+                    {brandWarning && brandAsked
+                      ? 'Export anyway'
+                      : plan?.resumable
+                        ? 'Resume export'
+                        : job?.state === 'done'
+                          ? 'Export again'
+                          : 'Export'}
                   </Button>
+                  {brandWarning && (
+                    <span className="xp-warn" id="xp-brand" role={brandAsked ? 'alert' : undefined}>
+                      <Glyph name="warn" size={12} />
+                      <span>
+                        {brandWarning} <a href={`#/studio/${slug}?brand=1`}>Open the brand check</a>
+                      </span>
+                    </span>
+                  )}
                   {why && (
                     <span className="xp-why" id="xp-why">
                       {why}
