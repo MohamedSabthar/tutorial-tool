@@ -281,8 +281,8 @@ function VideoSection({ s, update }: SettingsProps) {
             <span className="st-switch-text">
               <span className="st-name">Export only videos that pass the brand check</span>
               <span className="st-muted">
-                Every video in this workspace then matches the Choreo Labs video identity. Off, export warns
-                and asks once more instead.
+                Recommended: every video in this workspace then matches the Choreo Labs video identity. Off,
+                export warns and asks once more instead.
               </span>
             </span>
           }

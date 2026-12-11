@@ -25,7 +25,7 @@ describe('settings', () => {
       customModels: { deep: 'claude-opus-5-5', writing: 'claude-sonnet-5-5' },
       maxRepairs: 1,
       claudeExecutable: null,
-      requireBrandCheck: false,
+      requireBrandCheck: true,
       claudeConfigDir: null,
     });
     await store.updateSettings({ defaultVoice: 'v1', autoMode: false, maxCostPerRun: 2.5 });

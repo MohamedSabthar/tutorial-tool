@@ -27,9 +27,9 @@ export const StudioSettings = z.object({
   claudeExecutable: z.string().min(1).nullable().default(null),
   /**
    * Export only a video whose brand check passed on the timeline as it is now (no open items).
-   * Off: export warns and asks once more instead.
+   * On by default, so every video matches the identity; off, export warns and asks once more.
    */
-  requireBrandCheck: z.boolean().default(false),
+  requireBrandCheck: z.boolean().default(true),
   /** CLAUDE_CONFIG_DIR for the agent (which Claude login it uses); null for the app's environment. */
   claudeConfigDir: z.string().min(1).nullable().default(null),
 });

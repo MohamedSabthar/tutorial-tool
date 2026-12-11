@@ -152,7 +152,7 @@ This is the step-by-step build plan for the design in [`PLAN.md`](./PLAN.md). Th
   - [x] 17.1 The agent never changes the cards, their transitions, the ground or the freeze zoom
   - [x] 17.2 One identity guide for everyone (read-only for the agent, restored from the app)
   - [x] 17.3 Tokens-only lint for agent-written scenes and overlays
-  - [x] 17.4 Optional team setting: export needs a passing brand check
+  - [x] 17.4 Workspace setting, on by default: export needs a passing brand check
 
 ---
 
@@ -1042,7 +1042,7 @@ The brand check finds problems after they are made. This phase stops the agent f
 - **Done when:** a scene with a raw hex colour fails `check_scene` with the token to use.
 
 ### 17.4 Export needs a passing brand check (setting)
-- A team setting (off by default) turns the export warning into a requirement: no open items and a check from the current timeline.
+- A workspace setting (on by default) turns the export warning into a requirement: no open items and a check from the current timeline.
 - **Done when:** with the setting on, export stays disabled until the brand check passes.
 
 ---
@@ -1300,3 +1300,4 @@ Record any change from `PLAN.md` here as we build. Give each entry the date, the
 | 2026-12-11 | 17.2 | The identity guide is a locked skill: whenever the workspace is checked (engine start, and before each message to the agent) the app rewrites its files from its own copy and removes extra ones, even if someone edited them, and commits `workspace: restore the identity guide`. Only identity workspaces (made for the new look, or imported), so the old `workspace/` is never touched. The agent's file tools are refused the folder outright, pointing it at CLAUDE.md or another skill for lessons; a shell write still asks the user, like any other. The explainer and overlay skills stay managed as before (the app updates them until someone edits them), since product and lesson notes belong there. workspace-v2's copy matched the app's, so nothing changed there | User (Phase 17) |
 | 2026-12-11 | 17.3 | Four identity lint rules sit beside the determinism rules in the overlay ESLint plugin, and `check_overlay` and `check_scene` run them on agent files: raw colours (hex, rgb, hsl in any string), typed fonts (fontFamily or font as a literal, also in SVG and CSS strings), typed eases (a string `ease`, any cubic-bezier), and spacing outside the kit's `layout` tokens (padding, margin and gap in 0, 10, 12, 13, 20, 27, 32, 50, 54, 64, 134; negative of those allowed). A min-text-size rule exists but is off: a size in a scaled container renders larger, and the measured brand check judges the size on screen. `eslint-disable` comments are ignored (`allowInlineConfig: false`). Fixed on the way: the cached linter took the first file's folder as its base, so files elsewhere (another project, the workspace) were skipped as outside the base path. On workspace-v2, 86 of 92 agent-written scenes and overlays break the new rules (907 spacing, 287 colour, 33 font, 8 ease), so the next change to each makes the agent rewrite its values with tokens | User (Phase 17) |
 | 2026-12-11 | 17.4 | Settings → Video → "Export only videos that pass the brand check" (`requireBrandCheck`, off by default) lives in the workspace settings like the others, so it holds for everything made in that workspace. On, the engine refuses `export.start` (not only the button) when there is no check, the check is from before the last edits, or items are open or still with the agent; the export screen disables Export with the reason and a link to the brand check, and offers no Export anyway. Off, export warns and asks once more as before | User (Phase 17) |
+| 2026-12-11 | 17.4 fix | "Export only videos that pass the brand check" is on by default (user request); turning it off brings back the warn-and-ask export. workspace-v2's settings held an explicit false written while testing 17.4, so it was set to true | User |
