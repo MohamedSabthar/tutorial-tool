@@ -178,7 +178,9 @@ start from the idea, not from a template.
 4. **Write it** as `<Name>.tsx` (PascalCase, named after the idea, e.g. `ContactMapping`) with the
    module contract above: `Frame`, `Headline`, the diagram kit, `MotionText`, and the Look
    below. Plan each beat against the identity skill (which of its ten patterns it is closest to,
-   which text motion, which ease). Keep it a pure function of time.
+   which text motion, which ease). Keep it a pure function of time, and use tokens only
+   (colours, fonts, eases and spacing from the SDK; see "Tokens only" in overlay-authoring):
+   `check_scene` lints them.
 5. **Check it** with `check_scene` after every change and fix every problem, including the
    `guideline` ones: the brand check measures every frame of the scene (text under 24 px,
    orange text or fills, fonts and weights, colours off the palette, the ground, outside the

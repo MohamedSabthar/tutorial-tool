@@ -119,12 +119,24 @@ every time it is drawn at the same `t`:
 - No `Math.random()` (derive variation from props or the instance id), no `Date.now()`.
 - No network requests or external assets; Sora is bundled (`videoTheme.font.sans`).
 
+## Tokens only (required)
+
+Every video, by anyone, uses the same values, so components never type their own:
+
+- Colours from the ground (`useGround().colors`) or `videoTheme`: no hex, `rgb()` or `hsl()`.
+- Fonts from `videoTheme.font.sans` (Sora) or `.mono` (code only), or `MotionText` / `SceneFrame`.
+- Eases from `ease.*` (or `cssEase(name)`): no GSAP ease names, no `cubic-bezier`.
+- Spacing from `layout`: `pad` 20 in every box, `gap.box` 32, `gap.heading` 32, `gap.row` 12,
+  `gap.line` 50, `margin` 134, `safeY` 54 (chips 13/27, the highlight box 10). Nothing else.
+
+The check lints these with the determinism rules; `eslint-disable` comments don't switch them off.
+
 ## Check your work (required)
 
 After writing or editing a component, run `check_overlay({"file": "overlays/<Name>.tsx"})` (paths
 are relative to the project, or `overlays/…` at the workspace root for shared ones). It:
 
-1. type-checks the file, lints it for the determinism rules above, and bundles it,
+1. type-checks the file, lints it for the determinism and tokens-only rules above, and bundles it,
 2. renders it in the tutorial (its first instance, or a test instance with default props on the
    first step) at its start, 25%, 50%, 75%, end and just after, with the recording and camera,
 3. renders one moment twice to prove the frame depends only on time and props,

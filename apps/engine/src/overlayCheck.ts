@@ -9,7 +9,7 @@ import { ESLint } from 'eslint';
 import tseslint from 'typescript-eslint';
 import type { z } from 'zod';
 import { buildTimeMap, RpcError, type OverlayInstance, type Timeline } from '@studio/core';
-import plugin, { determinismRules } from '@studio/overlay-sdk/eslint-plugin';
+import plugin, { determinismRules, identityRules } from '@studio/overlay-sdk/eslint-plugin';
 import type { OverlayServer } from './overlayServer';
 import { registerSharedModules } from './agent/catalog';
 import type { HeadlessStage } from './render';
@@ -106,15 +106,19 @@ export async function typecheckOverlay(file: string): Promise<Problem[]> {
 let linter: ESLint | null = null;
 /** The determinism rules (and nothing else) on one file. */
 export async function lintOverlay(file: string): Promise<Problem[]> {
+  // One linter for every file: its base is the filesystem root, since files come from the
+  // workspace's overlays and scenes and every project's (a folder base ignores the others).
   linter ??= new ESLint({
-    cwd: path.dirname(file),
+    cwd: path.parse(path.resolve(file)).root,
+    // eslint-disable comments can't switch the determinism or identity rules off.
+    allowInlineConfig: false,
     overrideConfigFile: true,
     overrideConfig: [
       {
         files: ['**/*.ts', '**/*.tsx'],
         languageOptions: { parser: tseslint.parser as never, parserOptions: { ecmaFeatures: { jsx: true } } },
         plugins: { studio: plugin },
-        rules: determinismRules,
+        rules: { ...determinismRules, ...identityRules },
       },
     ],
   });
