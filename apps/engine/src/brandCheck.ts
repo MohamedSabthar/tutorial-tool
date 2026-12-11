@@ -253,8 +253,41 @@ export class BrandCheck {
       .finally(() => this.jobs.delete(slug));
   }
 
+  /**
+   * Checks the whole video now (measured only) and returns the saved report: the agent's
+   * check_video runs it, so the agent, QA and the editor share one verdict. Throws when a check
+   * is already running.
+   */
+  async checkNow(slug: string, signal?: AbortSignal): Promise<BrandReport> {
+    if (this.jobs.has(slug)) throw new RpcError('a brand check is already running', 'bad_request');
+    const abort = new AbortController();
+    signal?.addEventListener('abort', () => abort.abort());
+    this.jobs.set(slug, abort);
+    try {
+      return await this.run(slug, null, false, abort.signal);
+    } catch (e) {
+      this.deps.progress({
+        slug,
+        state: abort.signal.aborted ? 'stopped' : 'failed',
+        done: 0,
+        total: 0,
+        message: e instanceof Error ? e.message : String(e),
+      });
+      throw e;
+    } finally {
+      this.jobs.delete(slug);
+    }
+  }
+
   stop(slug: string): void {
     this.jobs.get(slug)?.abort();
+  }
+
+  /** Measures [from, to] of the video as it is now, leaving out what the user ignored. */
+  async measureOpen(slug: string, range: BrandRange): Promise<BrandItem[]> {
+    const ignored = new Set((await this.get(slug))?.ignored ?? []);
+    const { items } = await this.measure(slug, await this.deps.timeline(slug), range);
+    return items.filter((i) => !ignored.has(i.fingerprint));
   }
 
   /** Measures [from, to] of the video and returns its items (nothing saved). */
@@ -306,7 +339,12 @@ export class BrandCheck {
     return { items: spans.map((s) => spanItem(s, targets)), frames: times.length };
   }
 
-  private async run(slug: string, range: BrandRange | null, visual: boolean, signal: AbortSignal) {
+  private async run(
+    slug: string,
+    range: BrandRange | null,
+    visual: boolean,
+    signal: AbortSignal,
+  ): Promise<BrandReport> {
     const started = Date.now();
     const tl = await this.deps.timeline(slug);
     const duration = buildTimeMap(tl).duration;
@@ -387,6 +425,7 @@ export class BrandCheck {
       frames,
       `${frames} frames in ${(report.durationMs / 1000).toFixed(0)} s: ${open ? `${open} problem${open === 1 ? '' : 's'}` : 'nothing'} to fix`,
     );
+    return report;
   }
 
   /** Ignores (or stops ignoring) items; ignoring carries over to later runs by fingerprint. */

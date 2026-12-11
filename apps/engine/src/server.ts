@@ -259,6 +259,7 @@ export async function startEngine(opts: EngineOptions): Promise<Engine> {
             timeline: (await timelines.get(slug)).timeline,
             overlays: await overlays(),
             stage: headless,
+            brand: (range) => brand.measureOpen(slug, range),
           }),
         sceneStamp: async (sceneId) =>
           sceneStamp({
@@ -280,7 +281,15 @@ export async function startEngine(opts: EngineOptions): Promise<Engine> {
           const { timeline } = await timelines.get(slug);
           const take = timeline.takes.at(-1);
           const events = take ? await readEvents(store.dir(slug), take.events).catch(() => []) : [];
-          const r = await checkVideo({ slug, timeline, events, stage: headless });
+          // The brand check on every frame (saved, so the editor and export see it too).
+          const brandReport = await brand.checkNow(slug).catch(() => null);
+          const r = await checkVideo({
+            slug,
+            timeline,
+            events,
+            stage: headless,
+            ...(brandReport ? { brand: brandReport.items } : {}),
+          });
           // The contact sheets and issues on Live, as the agent sees them.
           const qa = path.join(store.dir(slug), '.studio', 'qa');
           await mkdir(qa, { recursive: true });
@@ -519,6 +528,7 @@ export async function startEngine(opts: EngineOptions): Promise<Engine> {
         timeline: (await timelines.get(slug)).timeline,
         overlays: await overlays(),
         stage: headless,
+        brand: (range) => brand.measureOpen(slug, range),
       }),
     commit: async (message, paths) => {
       const head = await workspace.commit(message, paths);

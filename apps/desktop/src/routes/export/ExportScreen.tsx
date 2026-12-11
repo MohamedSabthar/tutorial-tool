@@ -1,5 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
-import { buildTimeMap, ExportSettings, type ExportPlan, type ExportState, type Timeline } from '@studio/core';
+import {
+  brandTimelineHash,
+  buildTimeMap,
+  ExportSettings,
+  type BrandReport,
+  type ExportPlan,
+  type ExportState,
+  type Timeline,
+} from '@studio/core';
 import {
   Button,
   Glyph,
@@ -211,6 +219,26 @@ export function ExportScreen({ slug }: { slug: string }) {
 
   const running = job?.state === 'running';
 
+  // The last brand check: a warning before export when it found something (never a block).
+  const [brand, setBrand] = useState<BrandReport | null | undefined>(undefined);
+  useEffect(() => {
+    if (!client || conn !== 'open' || preview) return;
+    let live = true;
+    const load = () =>
+      void client.call('brand.get', { slug }).then(
+        (r) => live && setBrand(r.report),
+        () => {},
+      );
+    load();
+    const off = client.on('brand.changed', (e) => e.slug === slug && load());
+    return () => {
+      live = false;
+      off();
+    };
+  }, [client, conn, slug, preview]);
+  const brandOpen = brand ? brand.items.filter((i) => i.status === 'open').length : 0;
+  const brandStale = !!brand && !!tl.timeline && brandTimelineHash(tl.timeline) !== brand.timelineHash;
+
   useEffect(() => {
     if (!client || conn !== 'open') return;
     let live = true;
@@ -406,6 +434,21 @@ export function ExportScreen({ slug }: { slug: string }) {
                       )}
                     </li>
                   )}
+                  {brand !== undefined && (
+                    <li>
+                      {brand === null ? (
+                        <StatusPill>Brand check not run</StatusPill>
+                      ) : brandOpen ? (
+                        <StatusPill tone="warning" icon="warn">
+                          Brand check: {brandOpen} to fix{brandStale ? ' (before your last edits)' : ''}
+                        </StatusPill>
+                      ) : (
+                        <StatusPill tone={brandStale ? 'neutral' : 'positive'} icon="check">
+                          Brand check passed{brandStale ? ' before your last edits' : ''}
+                        </StatusPill>
+                      )}
+                    </li>
+                  )}
                 </ul>
               )}
 
@@ -562,7 +605,13 @@ export function ExportScreen({ slug }: { slug: string }) {
 
               <div className="xp-field">
                 <span className="xp-tip-wrap">
-                  <Button size="lg" className="ui-btn-block" onClick={revealFolder} disabled={!client} aria-describedby="xp-folder-tip">
+                  <Button
+                    size="lg"
+                    className="ui-btn-block"
+                    onClick={revealFolder}
+                    disabled={!client}
+                    aria-describedby="xp-folder-tip"
+                  >
                     <Glyph name="folder" size={14} />
                     Show in Finder
                   </Button>

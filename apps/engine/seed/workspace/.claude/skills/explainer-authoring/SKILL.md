@@ -180,7 +180,10 @@ start from the idea, not from a template.
    below. Plan each beat against the identity skill (which of its ten patterns it is closest to,
    which text motion, which ease). Keep it a pure function of time.
 5. **Check it** with `check_scene` after every change and fix every problem, including the
-   `guideline` ones (text under 24 px, orange text, outside the margins, in the caption zone),
+   `guideline` ones: the brand check measures every frame of the scene (text under 24 px,
+   orange text or fills, fonts and weights, colours off the palette, the ground, outside the
+   margins, in the caption zone, text spilling or cut off, text that drifts or rests on half
+   pixels; the user's Brand check panel shows the same list),
    and what the frames show: overlapping text, a beat where nothing changes, more than ~12 words
    on screen.
 6. **Review it before you finish** (every explainer, designed or built-in):

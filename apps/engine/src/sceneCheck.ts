@@ -1,4 +1,12 @@
-import { buildTimeMap, resolveBeats, RpcError, type ExplainerScene, type Timeline } from '@studio/core';
+import {
+  BRAND_RULES,
+  buildTimeMap,
+  resolveBeats,
+  RpcError,
+  type BrandItem,
+  type ExplainerScene,
+  type Timeline,
+} from '@studio/core';
 import { contactSheet, lintOverlay, typecheckOverlay, type Problem } from './overlayCheck';
 import { frameIssues } from './guidelineCheck';
 import type { OverlayServer } from './overlayServer';
@@ -62,6 +70,11 @@ export async function checkScene(opts: {
   timeline: Timeline;
   overlays: OverlayServer;
   stage: Pick<HeadlessStage, 'render'>;
+  /**
+   * The brand check over a range of the video (every frame measured): when given, the scene's
+   * identity checks are its items instead of what the few sampled frames show.
+   */
+  brand?: (range: { from: number; to: number }) => Promise<BrandItem[]>;
 }): Promise<SceneCheckResult> {
   const tl = opts.timeline;
   const scene = tl.scenes.find((s): s is ExplainerScene => s.id === opts.sceneId && s.kind === 'explainer');
@@ -153,9 +166,20 @@ export async function checkScene(opts: {
     for (const [id, message] of Object.entries(f.errors))
       if (id === scene.id || id === scene.component)
         problems.push({ stage: 'render', message: `at t=${f.t}: ${message}` });
-  // The demo-video identity's checklist on what each frame shows (size, orange, margins).
-  for (const message of frameIssues(rendered, scene.id, scene.component, true))
-    problems.push({ stage: 'guideline', message });
+  // The demo-video identity's checklist: the brand check on every frame of the scene, or what
+  // the sampled frames show (size, orange, margins).
+  const brand = opts.brand ? await opts.brand({ from: span.start, to: span.end }).catch(() => null) : null;
+  if (brand)
+    for (const i of brand) {
+      if (i.target?.id !== scene.id) continue;
+      problems.push({
+        stage: 'guideline',
+        message: `${BRAND_RULES[i.rule].title} at ${r2(i.from - span.start)}–${r2(i.to - span.start)} s of the scene: ${i.message} (${BRAND_RULES[i.rule].guideline})`,
+      });
+    }
+  else
+    for (const message of frameIssues(rendered, scene.id, scene.component, true))
+      problems.push({ stage: 'guideline', message });
   const mid = rendered[Math.min(1, rendered.length - 1)]!;
   const [again] = await opts.stage.render(opts.slug, [mid.t]);
   if (again && !again.png.equals(mid.png))

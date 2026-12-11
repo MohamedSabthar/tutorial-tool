@@ -80,7 +80,7 @@ export function explainerTools(ctx: ToolContext) {
     ),
     tool(
       'check_scene',
-      'Check an explainer scene: code checks for its component file, frames rendered in the tutorial just after each beat (plus start and end), a determinism re-render, guideline problems in its text (under 24 px, orange, outside the 7% margins or in the caption zone), layout problems (text spilling out of or touching its box, cut off or shortened with "…", text over text), and how the beats line up with the narration (or voice-over). Frames come as one contact sheet; frames: "all" sends every frame at full size for the review before explainer_done. Run it after every change to the scene; during the storyboard its frames become the review cards.',
+      'Check an explainer scene: code checks for its component file, frames rendered in the tutorial just after each beat (plus start and end), a determinism re-render, the brand check on every frame of the scene (the demo-video identity: text under 24 px, orange text or fills, fonts and weights, colours off the palette, the ground, a typed company name, outside the 7% margins or in the caption zone, text spilling out of or touching its box, cut off or shortened with "…", text over text, text that drifts or rests on half pixels), and how the beats line up with the narration (or voice-over). Frames come as one contact sheet; frames: "all" sends every frame at full size for the review before explainer_done. Run it after every change to the scene; during the storyboard its frames become the review cards.',
       { sceneId: z.string(), frames: z.enum(['sheet', 'all']).default('sheet') },
       async ({ sceneId, frames }) => {
         try {

@@ -1,4 +1,11 @@
-import { buildTimeMap, voiceSpans, type RecorderEvent, type Timeline } from '@studio/core';
+import {
+  BRAND_RULES,
+  buildTimeMap,
+  voiceSpans,
+  type BrandItem,
+  type RecorderEvent,
+  type Timeline,
+} from '@studio/core';
 import { contactSheet } from './overlayCheck';
 import { CUE_TOLERANCE, leftoversLine } from './pace';
 import type { HeadlessStage } from './render';
@@ -35,6 +42,11 @@ export async function checkVideo(opts: {
   timeline: Timeline;
   events: RecorderEvent[];
   stage: Pick<HeadlessStage, 'render'>;
+  /**
+   * The brand check's items for this video (every frame measured): they replace the identity
+   * rules this check would otherwise judge from its few sampled frames.
+   */
+  brand?: BrandItem[];
 }): Promise<VideoCheckResult> {
   const tl = opts.timeline;
   const tm = buildTimeMap(tl);
@@ -115,10 +127,21 @@ export async function checkVideo(opts: {
     frames.push({ t: Math.max(at, end - 0.3), label: `${s.id} end` });
   }
   frames.sort((a, b) => a.t - b.t);
-  // The demo-video identity's checklist: the timeline rules, then what the frames show.
-  issues.push(...timelineIssues(tl));
-  const closing = closingIssue(tl);
-  if (closing) issues.push(closing);
+  // The demo-video identity's checklist: the brand check's open items when there are some, else
+  // the timeline rules and what the sampled frames show.
+  if (opts.brand)
+    for (const i of opts.brand) {
+      if (i.status !== 'open') continue;
+      const where = i.target ? ` in ${i.target.component} ${i.target.id}` : '';
+      issues.push(
+        `brand · ${BRAND_RULES[i.rule].title} at ${fmt(i.from)}–${fmt(i.to)}${where}: ${i.message} (${BRAND_RULES[i.rule].guideline})`,
+      );
+    }
+  else {
+    issues.push(...timelineIssues(tl));
+    const closing = closingIssue(tl);
+    if (closing) issues.push(closing);
+  }
   const rendered = await opts.stage.render(
     opts.slug,
     frames.map((f) => f.t),
@@ -132,7 +155,7 @@ export async function checkVideo(opts: {
       .map((s) => [s.id, { component: (s as { component: string }).component, scene: true }] as const),
   ]);
   const ids = new Set(rendered.flatMap((r) => Object.keys(r.audit ?? {})));
-  for (const id of ids) {
+  for (const id of opts.brand ? [] : ids) {
     const k = kinds.get(id);
     if (k)
       for (const msg of frameIssues(rendered, id, k.component, k.scene))

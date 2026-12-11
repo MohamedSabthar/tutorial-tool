@@ -135,4 +135,37 @@ describe('checkVideo', () => {
       expect.stringMatching(/^the video ends on a recording/),
     ]);
   });
+  it("lists the brand check's open items in place of its own identity rules", async () => {
+    const timeline = parseTimeline({
+      version: 1,
+      takes: [take],
+      scenes: [{ id: 'sc', kind: 'recording', take: 'take-1', segments: [{ kind: 'src', from: 0, to: 20 }] }],
+      steps: [{ id: 's1', title: 'One', take: 'take-1', from: 0, to: 20, narration: '' }],
+    });
+    const item = (id: string, status: 'open' | 'ignored' | 'sent') => ({
+      id,
+      fingerprint: id,
+      rule: 'weight' as const,
+      severity: 'warning' as const,
+      source: 'measured' as const,
+      from: 1,
+      to: 2,
+      target: { id: 'ov-1', component: 'workspace:Card' },
+      box: null,
+      message: `${id} is weight 500`,
+      image: null,
+      status,
+    });
+    const r = await checkVideo({
+      slug: 'x',
+      timeline,
+      events: [],
+      stage: { render: async (_slug, times) => times.map((t) => ({ t, png, errors: {} })) as never },
+      brand: [item('a', 'open'), item('b', 'ignored'), item('c', 'sent')],
+    });
+    // The brand items stand for the identity rules: no separate "ends on a recording" line.
+    expect(r.issues).toEqual([
+      'brand · Wrong weight at 0:01.00–0:02.00 in workspace:Card ov-1: a is weight 500 (Sora 400 for text, 600 for titles and stressed words; nothing bolder.)',
+    ]);
+  });
 });

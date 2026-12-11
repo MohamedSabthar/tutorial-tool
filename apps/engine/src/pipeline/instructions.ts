@@ -415,7 +415,7 @@ export function qaInstruction(): string {
       '- captions over the important part of the screen: edit them, or hide captions if they get in the way throughout',
       '- secrets, emails or machine paths on screen: add a core:Blur over them for as long as they show',
       '- a zoom that cuts off its target or moves too often: adjust or remove it',
-      '- the demo-video identity (choreo-labs-demo-video-identity skill): check_video reports text under 24 px, orange text, text in the caption zone or outside the margins, two pointers on one target, callouts over four words, and a video that does not end on the end card or the outro. Fix each (fewer words, one pointer, the built-in that draws it)',
+      '- the demo-video identity (choreo-labs-demo-video-identity skill): check_video runs the brand check on every frame (the same one the user sees in the editor) and lists its open items as "brand · …" lines with the rule, where, the component and the guideline. Fix each at its cause: the overlay or scene file (then check_scene or check_overlay), its props, or the timeline (fewer words, one pointer, the built-in that draws it). Items the user ignored are not listed',
       '- voice running into the next step: run generate_voiceover again (unchanged lines come from the cache, and it re-runs the timing fit)',
       '- stretches with no voice (find_silences lists them): narrate or cut each, as an editor would (add_voice_line, edit_recording "remove"), then fit_timing. Never speed the recording up',
       '- voice and picture out of sync: run check_sync and fix as the sync pass does (freeze_frame, edit_voice_line, edit_recording "remove")',
