@@ -957,6 +957,25 @@ function Studio({ slug, preview }: { slug: string; preview: Preview | null }) {
       },
     });
   }
+  // A run that keeps the recording and plan and makes the post-production again (current rules).
+  const canRedo =
+    !mock && !!pipe.state?.plan && pipe.state.status !== 'running' && pipe.state.status !== 'waiting';
+  function redoPost() {
+    controls.pause();
+    setConfirm({
+      title: 'Redo post-production?',
+      body: `The agent keeps the recording, the narration and the plan, and makes the explainers again in the current style. You approve each storyboard before it is built. Then it plays sped-up parts as recorded, voices and fits the video, syncs it and runs QA with the brand check. ${hasCards ? '' : "Add the opening and closing first: the agent can't add them. "}It is one agent run and takes a while.`,
+      action: 'Redo',
+      run: async () => {
+        try {
+          await pipe.redoPost();
+          window.location.hash = `/making/${slug}`;
+        } catch (e) {
+          toast(errText(e), { tone: 'error' });
+        }
+      },
+    });
+  }
   function lineUp() {
     setConfirm({
       title: 'Line up clicks with the voice?',
@@ -1543,6 +1562,18 @@ function Studio({ slug, preview }: { slug: string; preview: Preview | null }) {
               >
                 {hasCards ? 'Update the opening and closing' : 'Add opening and closing'}
               </MenuItem>
+              {canRedo && (
+                <MenuItem
+                  icon="spark"
+                  hint="Keep the recording and plan; the agent remakes the explainers in the current style"
+                  onSelect={() => {
+                    setMenu(false);
+                    redoPost();
+                  }}
+                >
+                  Redo post-production…
+                </MenuItem>
+              )}
               <MenuSeparator />
               <MenuItem
                 icon="timeline"
