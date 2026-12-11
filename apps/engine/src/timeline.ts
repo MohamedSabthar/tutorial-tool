@@ -4,6 +4,7 @@ import {
   applyPatch,
   formatIssues,
   invertPatch,
+  identityLockIssue,
   parseTimeline,
   PatchError,
   RpcError,
@@ -109,6 +110,11 @@ export class TimelineStore {
         if (e instanceof PatchError || e instanceof TimelineError)
           throw new RpcError(e.message, 'bad_request');
         throw e;
+      }
+      // The agent never changes the parts that carry the identity (cards, ground, freeze zoom).
+      if (opts.author === 'agent') {
+        const locked = identityLockIssue(before, after);
+        if (locked) throw new RpcError(locked, 'bad_request');
       }
       const inverse = invertPatch(before, parsed.data);
       const group = opts.group ?? null;

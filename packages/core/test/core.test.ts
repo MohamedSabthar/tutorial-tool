@@ -327,6 +327,7 @@ import {
   removeExplainerScene,
   buildTimeMap as tmFor,
   voiceSpans as spansFor,
+  identityLockIssue,
 } from '../src/index';
 
 describe('explainer scenes in the timeline', () => {
@@ -362,6 +363,44 @@ describe('explainer scenes in the timeline', () => {
     duration: 5,
     estimatedDuration: 5,
   };
+
+  it('locks the cards, their transitions, the ground and the freeze zoom against the agent', () => {
+    const plan = {
+      partTitle: { series: 'Training', title: 'Adding memory', part: 4 },
+      end: { title: 'Debugging', part: 5, link: 'choreolabs.com/learn' },
+      outro: false,
+    };
+    const tl = withCards(base(), plan);
+    const tm = tmFor(tl);
+    const recording = tm.scenes.find((x) => x.kind === 'recording')!;
+    // A scene between the opening and the recording, with the studio's transitions: allowed.
+    const between = insertExplainerScene(tl, recording.start, explainer);
+    expect(identityLockIssue(tl, withTransitionsAround(between.timeline, between.sceneId))).toBeNull();
+    // Before the intro, or after the end card: the cards moved.
+    expect(identityLockIssue(tl, insertExplainerScene(tl, 0, explainer).timeline)).toMatch(/moved the intro/);
+    expect(identityLockIssue(tl, insertExplainerScene(tl, tm.duration, explainer).timeline)).toMatch(
+      /moved the end card/,
+    );
+    const end = tl.scenes.findIndex((x) => x.kind === 'explainer' && x.component === 'core:EndCard');
+    expect(
+      identityLockIssue(
+        tl,
+        applyPatch(tl, [{ op: 'replace', path: `/scenes/${end}/props/title`, value: 'Other' }]),
+      ),
+    ).toMatch(/changed what the end card shows/);
+    expect(identityLockIssue(tl, removeExplainerScene(tl, tl.scenes[0]!.id))).toMatch(/removed the intro/);
+    expect(identityLockIssue(tl, { ...tl, ground: 'blackout' })).toMatch(/ground/);
+    expect(identityLockIssue(tl, { ...tl, holdZoom: true })).toMatch(/freeze zoom/);
+    const tr = tl.transitions.findIndex((t) => t.between.includes(tl.scenes[end]!.id));
+    expect(
+      identityLockIssue(
+        tl,
+        applyPatch(tl, [{ op: 'replace', path: `/transitions/${tr}/duration`, value: 3 }]),
+      ),
+    ).toMatch(/transition/);
+    // An overlay or a recording edit is the agent's to make.
+    expect(identityLockIssue(tl, { ...tl, overlays: [] })).toBeNull();
+  });
 
   it('puts the opening and closing cards in, with their own time, and replaces them on a rerun', () => {
     const plan = {

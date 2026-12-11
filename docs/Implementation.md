@@ -148,6 +148,11 @@ This is the step-by-step build plan for the design in [`PLAN.md`](./PLAN.md). Th
   - [x] 16.3 Send picked items to the agent (notes, Keep/Undo, re-measure)
   - [x] 16.4 Optional visual review by the agent
   - [x] 16.5 One verdict everywhere (check_video, QA, export warning, docs)
+- [ ] **Phase 17: Locked identity**
+  - [x] 17.1 The agent never changes the cards, their transitions, the ground or the freeze zoom
+  - [ ] 17.2 One identity guide for everyone (read-only for the agent, restored from the app)
+  - [ ] 17.3 Tokens-only lint for agent-written scenes and overlays
+  - [ ] 17.4 Optional team setting: export needs a passing brand check
 
 ---
 
@@ -1019,6 +1024,29 @@ Every video the tool makes follows the demo-video identity, so all of them look 
 
 ---
 
+## Phase 17: Locked identity
+
+The brand check finds problems after they are made. This phase stops the agent from making the ones that matter most, so every video, by anyone, opens, closes, sits on its ground and is laid out the same way.
+
+### 17.1 Locked timeline parts
+- Agent changes to the timeline are refused when they add, remove, move or change an opening or closing card (intro, part title, So far, end card, outro), change a card's transitions, the ground or the freeze zoom. The user and the studio change them freely.
+- The agent's file tools can't write `tutorial.json` or `.studio/`, so the lock can't be bypassed.
+- **Done when:** an agent patch that changes the ground or moves the intro fails with a message, and the same change from the editor works.
+
+### 17.2 One identity guide
+- The agent can't edit `.claude/skills/choreo-labs-demo-video-identity/`; the app restores it from its own copy when the workspace opens, so every person's agent reads the same rules.
+- **Done when:** an edited guide is back to the app's copy after a restart, and the agent's edit is refused.
+
+### 17.3 Tokens-only lint
+- `check_scene` and `check_overlay` refuse raw colours, font families, pixel font sizes and custom eases in agent code: values come from the SDK (`useGround`, `ease`, `layout`, `tokens.video`, `MotionText`, `SceneFrame`).
+- **Done when:** a scene with a raw hex colour fails `check_scene` with the token to use.
+
+### 17.4 Export needs a passing brand check (setting)
+- A team setting (off by default) turns the export warning into a requirement: no open items and a check from the current timeline.
+- **Done when:** with the setting on, export stays disabled until the brand check passes.
+
+---
+
 ## Cross-cutting checklists
 
 **Every step:**
@@ -1268,3 +1296,4 @@ Record any change from `PLAN.md` here as we build. Give each entry the date, the
 | 2026-12-11 | 16.4 | The review by eye is a one-off agent run (like the series planner) that may only Read, Glob, Grep and call `report_brand_issue`; it doesn't use the project's session, so it never touches the timeline. It looks at contact sheets of up to 54 key moments (each explainer's start, middle and end, overlays coming in, step starts, then one every 5 s), written to `.studio/brand/eye/`, and is told to read SKILL.md and reference/ and to Grep the kit's HTML (425 KB, too big to read whole). The kit is found next to the engine (`docs/video-identity/`), and is left out when it isn't there. Its items are rule `visual`, marked By eye; a measured-only run keeps them (a review costs a run), and a review run replaces those in its range. After Keep a sent By-eye item counts as fixed, since there is nothing to measure. Model: the QA stage's. On part 1 (v2), 0:00–0:30: 900 frames plus 7 moments reviewed in 50 s; 3 fair findings (descriptions inside diagram boxes, dashed chips, a dense diagram with no camera move) | Plan (Phase 16) |
 | 2026-12-11 | 16.5 | `check_video` runs the whole measured brand check (`BrandCheck.checkNow`) and saves it, so after pipeline QA the editor and the export screen show the same list. Its open items replace the identity lines `check_video` made from its few sampled frames; items the user ignored or already sent are left out. `check_scene` measures every frame of its scene with the same rules (`measureOpen`, leaving out ignored items) and fails on its items, as before on guideline problems; `check_overlay` keeps the text checklist (an overlay is checked before it is on the timeline at its final place). The export screen shows Brand check not run, n to fix, or passed, marked as before the last edits when the timeline changed; it warns, never blocks. The identity SKILL.md is marketing's text and stays as it is; the explainer skill (seed), the QA instruction and CLAUDE.md name the brand check. The seed only adds missing files, so workspace-v2's explainer skill keeps its old wording | Plan (Phase 16) |
 | 2026-12-11 | 16.5 fix | Export warns when the brand check hasn't run, is from before the last edits, or has open items: a warning pill, a line under Export with a link that opens the editor's brand check (`?brand=1`), and the first click turns the button into Export anyway. A second click exports: it asks again, never blocks (user request: every video consistent, warn at export) | User |
+| 2026-12-11 | 17.1 | The lock is a core check (`identityLockIssue`) run in `TimelineStore.patch` on every agent change, so every agent tool (patches, insert_explainer, fit_timing, voice edits) goes through it. Cards are compared with their props, length and place (openers counted from the start, closers from the end), so the agent may insert scenes between the opening and the closing; a card's transitions are compared by side and kind, not neighbour, since the studio's own pick (wipe out of the opening, rise into the closing) holds whatever is next to it. The agent's file tools are refused `projects/*/tutorial.json` and `.studio/` outright, without asking the user. The brand check's wrong-ending item now tells the agent to leave the cards and ask the user to click Add opening and closing | User (Phase 17) |

@@ -157,6 +157,15 @@ export const BRAND_RULES = {
 } as const satisfies Record<string, { title: string; severity: 'error' | 'warning'; guideline: string }>;
 
 export type BrandRule = keyof typeof BRAND_RULES;
+
+/**
+ * What the agent does with an item of a rule on the locked identity (the cards; see
+ * `identityLockIssue`): the user fixes these in the editor, the agent only says so.
+ */
+export const BRAND_USER_FIXES: Partial<Record<BrandRule, string>> = {
+  closing:
+    'The opening and closing cards are the studio\'s: do not add, move or change them. Tell the user to click "Add opening and closing" in the editor.',
+};
 export const BrandRuleId = z.enum(Object.keys(BRAND_RULES) as [BrandRule, ...BrandRule[]]);
 
 export const BrandBox = z.object({ x: z.number(), y: z.number(), w: z.number(), h: z.number() });

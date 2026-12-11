@@ -1,5 +1,6 @@
 import {
   BRAND_RULES,
+  BRAND_USER_FIXES,
   buildTimeMap,
   voiceSpans,
   type BrandItem,
@@ -134,7 +135,7 @@ export async function checkVideo(opts: {
       if (i.status !== 'open') continue;
       const where = i.target ? ` in ${i.target.component} ${i.target.id}` : '';
       issues.push(
-        `brand · ${BRAND_RULES[i.rule].title} at ${fmt(i.from)}–${fmt(i.to)}${where}: ${i.message} (${BRAND_RULES[i.rule].guideline})`,
+        `brand · ${BRAND_RULES[i.rule].title} at ${fmt(i.from)}–${fmt(i.to)}${where}: ${i.message} (${BRAND_RULES[i.rule].guideline})${BRAND_USER_FIXES[i.rule] ? ` ${BRAND_USER_FIXES[i.rule]}` : ''}`,
       );
     }
   else {

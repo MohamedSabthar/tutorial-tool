@@ -6,7 +6,13 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { AgentEvent, AgentStatus } from '@studio/core';
 import { AsyncQueue } from '../src/agent/queue';
 import { normalize } from '../src/agent/events';
-import { AgentSession, agentEnv, readOnlyBashAllowed, workspaceFileAllowed } from '../src/agent/session';
+import {
+  AgentSession,
+  agentEnv,
+  lockedFile,
+  readOnlyBashAllowed,
+  workspaceFileAllowed,
+} from '../src/agent/session';
 
 const init = (sessionId: string) =>
   ({
@@ -111,6 +117,16 @@ describe('agentEnv', () => {
       PATH: '/bin',
     });
     expect(Object.keys(env).sort()).toEqual(['ANTHROPIC_API_KEY', 'CLAUDE_CONFIG_DIR', 'PATH']);
+  });
+});
+
+describe('lockedFile', () => {
+  const locked = (tool: string, file: string) => lockedFile('/w', tool, { file_path: file });
+  it('refuses edits to a tutorial.json and the studio folder, and nothing else', () => {
+    expect(locked('Write', '/w/projects/demo/tutorial.json')).toMatch(/apply_timeline_patch/);
+    expect(locked('Edit', '/w/projects/demo/.studio/brand-check.json')).toMatch(/studio's own/);
+    expect(locked('Read', '/w/projects/demo/tutorial.json')).toBeNull();
+    expect(locked('Edit', '/w/projects/demo/script.spec.ts')).toBeNull();
   });
 });
 

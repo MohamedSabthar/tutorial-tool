@@ -80,6 +80,25 @@ export function agentEnv(env: NodeJS.ProcessEnv = process.env): Record<string, s
 const FILE_TOOLS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit']);
 
 /**
+ * Why a file-editing tool call is refused outright (no one is asked), or null: the tutorial's
+ * timeline and the studio's own files change only through the studio tools, which keep undo and
+ * the identity lock.
+ */
+export function lockedFile(workspace: string, tool: string, input: Record<string, unknown>): string | null {
+  if (!FILE_TOOLS.has(tool)) return null;
+  const file = input.file_path ?? input.notebook_path;
+  if (typeof file !== 'string') return null;
+  const rel = path.relative(path.resolve(workspace), path.resolve(file));
+  if (!rel || rel.startsWith('..') || path.isAbsolute(rel)) return null;
+  const parts = rel.split(path.sep);
+  if (parts[0] === 'projects' && (parts[2] === 'tutorial.json' || parts[2] === '.studio'))
+    return parts[2] === 'tutorial.json'
+      ? 'tutorial.json changes only through apply_timeline_patch and the other studio tools (they keep undo, and the opening and closing cards, ground and freeze zoom as the studio sets them).'
+      : "The .studio folder is the studio's own: read it, never write it.";
+  return null;
+}
+
+/**
  * Whether a file-editing tool call stays inside the workspace and away from files that control
  * the agent itself (its permission settings) or hold secrets. Claude Code asks before editing
  * anything under `.claude/` and before creating files, but skills and scripts are exactly what
@@ -426,6 +445,8 @@ export class AgentSession {
     // Our own in-process tools are always allowed.
     if (opts.mcpServer?.source === 'sdk' && opts.mcpServer.name === 'studio')
       return Promise.resolve({ behavior: 'allow', updatedInput: input });
+    const locked = lockedFile(this.host.workspaceDir, toolName, input);
+    if (locked) return Promise.resolve({ behavior: 'deny', message: locked });
     if (workspaceFileAllowed(this.host.workspaceDir, toolName, input))
       return Promise.resolve({ behavior: 'allow', updatedInput: input });
     if (

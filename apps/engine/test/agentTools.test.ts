@@ -478,6 +478,16 @@ describe('studio tools', () => {
     for (const im of m.images)
       expect(Buffer.from(im.data, 'base64').subarray(0, 2)).toEqual(Buffer.from([0xff, 0xd8]));
   });
+  it('refuses an agent change to the ground, and takes the same change from the user', async () => {
+    const slug = ctx.slug;
+    const ground = (await timelines.get(slug)).timeline.ground;
+    const other = ground === 'blackout' ? 'mist' : 'blackout';
+    await expect(
+      timelines.patch(slug, [{ op: 'replace', path: '/ground', value: other }], { author: 'agent' }),
+    ).rejects.toThrow(/demo-video identity/);
+    await timelines.patch(slug, [{ op: 'replace', path: '/ground', value: other }], { author: 'user' });
+    await timelines.patch(slug, [{ op: 'replace', path: '/ground', value: ground }], { author: 'user' });
+  });
   it('sends a brand check item with its rule, the guideline, the component file and its frame', async () => {
     const slug = ctx.slug;
     const dir = store.dir(slug);

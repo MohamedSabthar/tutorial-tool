@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import {
   BRAND_RULES,
+  BRAND_USER_FIXES,
   buildTimeMap,
   RpcError,
   type Annotation,
@@ -162,9 +163,12 @@ function brandLines(
   return [
     `This is a brand check finding: the video breaks the Choreo Labs demo-video identity (choreo-labs-demo-video-identity skill). Fix the cause so it follows the identity, not just this frame.`,
     rule ? `Rule: ${rule.title}. The guideline says: ${rule.guideline}` : `Rule: ${b.rule}.`,
+    BRAND_USER_FIXES[b.rule as BrandRule] ?? '',
     b.target
       ? `It is in ${b.target.component} (id ${b.target.id}). Its code: ${componentSource(b.target.component, slug)}. Change the code (or its props on the timeline), then check it with check_scene or check_overlay until it passes.`
-      : 'It comes from the timeline itself (not one component): fix it with apply_timeline_patch.',
+      : BRAND_USER_FIXES[b.rule as BrandRule]
+        ? ''
+        : 'It comes from the timeline itself (not one component): fix it with apply_timeline_patch.',
     boxed ? `Where: ${box(screen)} on the 1920×1080 frame.` : '',
   ]
     .filter(Boolean)
