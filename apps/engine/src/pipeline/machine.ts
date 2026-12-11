@@ -81,6 +81,7 @@ export interface PipelineDeps {
     reopenAll(
       slug: string,
       note: string,
+      review?: boolean,
     ): Promise<{ sceneId: string; brief: string; storyboard?: unknown }[]>;
     pending(slug: string): Promise<{ storyboarding: number; review: number; building: number }>;
     /** Of these scenes, the storyboards waiting for review without a passing check_scene draft. */
@@ -128,6 +129,9 @@ type Decision =
   { kind: 'approve'; choice?: string; remember?: boolean } | { kind: 'revise'; feedback: string };
 
 class Stopped extends Error {}
+
+const REDO_NOTE =
+  'Made again under the current rules: good motion graphics (relevant and relatable), the demo-video identity, and a full-frame review before it is done. Keep the idea; redesign what does not meet the rules.';
 
 /** Stages that need the most capable model under the balanced setting: research and fixing. */
 const DEEP_STAGES = new Set<PipelineStage>(['plan', 'repair']);
@@ -288,6 +292,9 @@ export class PipelineManager {
       costAtStart: agent.costUsd,
       ...(redo ? { plan: cur.plan, paced: cur.paced } : {}),
     });
+    // A new redo also replaces storyboards left waiting for review by an earlier run; the run
+    // itself (and a resume) keeps them.
+    if (redo) await this.deps.explainers?.reopenAll(slug, REDO_NOTE, true);
     this.launch(slug, redo ? 'post' : entry);
     return state;
   }
@@ -1381,11 +1388,7 @@ export class PipelineManager {
             // Post-production again under the current rules, on the recorded take.
             await this.begin(slug, 'post');
             report('redo', 'active', 'the agent is storyboarding the explainers again');
-            const jobs =
-              (await this.deps.explainers?.reopenAll(
-                slug,
-                'Made again under the current rules: good motion graphics (relevant and relatable), the demo-video identity, and a full-frame review before it is done. Keep the idea; redesign what does not meet the rules.',
-              )) ?? [];
+            const jobs = (await this.deps.explainers?.reopenAll(slug, REDO_NOTE)) ?? [];
             const speeds = (await this.deps.speedPieces?.(slug).catch(() => [])) ?? [];
             const references = (await this.deps.styleReferences?.(slug).catch(() => [])) ?? [];
             // After a restart, storyboards already waiting for review need nothing from the agent.

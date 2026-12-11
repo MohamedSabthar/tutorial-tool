@@ -307,14 +307,15 @@ export class Explainers {
    * Reopens the project's finished explainers to be made again under the current rules: each goes
    * back to storyboarding, keeping its brief and last storyboard as the starting point. Returns
    * the jobs that need a storyboard from the agent: those reopened and those still storyboarding.
-   * Jobs already waiting for review or being built are left as they are, so a run that restarts
-   * (a resume, an engine reload) doesn't throw away storyboards the user has yet to see.
+   * Jobs being built are left as they are. Jobs waiting for review are reopened only on a new redo
+   * (`review`), so a run that restarts (a resume, an engine reload) doesn't throw away storyboards
+   * the user has yet to see, but starting the redo again replaces them.
    */
-  async reopenAll(slug: string, note: string): Promise<ExplainerJob[]> {
+  async reopenAll(slug: string, note: string, review = false): Promise<ExplainerJob[]> {
     const open: ExplainerJob[] = [];
     for (const job of await this.list(slug)) {
       // The old frames go: the review cards show only the new draft.
-      if (job.status === 'done')
+      if (job.status === 'done' || (review && job.status === 'review'))
         open.push(
           await this.update(slug, job.sceneId, {
             status: 'storyboarding',

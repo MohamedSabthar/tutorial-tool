@@ -558,7 +558,7 @@ export async function startEngine(opts: EngineOptions): Promise<Engine> {
     progress: (p) => broadcast('pipeline.progress', p),
     silences: (slug) => projectSilences({ store, timelines }, slug),
     explainers: {
-      reopenAll: (slug, note) => explainers.reopenAll(slug, note),
+      reopenAll: (slug, note, review) => explainers.reopenAll(slug, note, review),
       pending: (slug) => explainers.pending(slug),
       undrafted: (slug, ids) => explainers.undrafted(slug, ids),
     },

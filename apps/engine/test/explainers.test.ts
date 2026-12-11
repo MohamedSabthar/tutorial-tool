@@ -161,6 +161,10 @@ describe('Explainers', () => {
     await ex.done(slug, job.sceneId, 'Built');
     const [again] = await ex.reopenAll(slug, 'redo');
     expect(again).toMatchObject({ status: 'storyboarding', frames: {}, draft: null });
+    // Waiting for review: a restart keeps it, a new redo reopens it.
+    await ex.saveStoryboard(slug, job.sceneId, board);
+    expect(await ex.reopenAll(slug, 'redo')).toEqual([]);
+    expect(await ex.reopenAll(slug, 'redo', true)).toMatchObject([{ status: 'storyboarding' }]);
   });
 
   it('revising re-asks for a storyboard with the feedback; cancelling removes the scene', async () => {

@@ -646,6 +646,7 @@ describe('PipelineManager', () => {
     let pending = 1;
     let reopened = 0;
     let drafted = false;
+    let fresh = 0;
     const { p, sent, modes } = make(
       async (p, stage) => {
         if (stage === 'plan') {
@@ -665,7 +666,8 @@ describe('PipelineManager', () => {
       undefined,
       {
         explainers: {
-          reopenAll: async () => {
+          reopenAll: async (_slug: string, _note: string, review?: boolean) => {
+            if (review) fresh++;
             reopened++;
             return [{ sceneId: 'sc-1', brief: 'How it fits together' }];
           },
@@ -696,7 +698,8 @@ describe('PipelineManager', () => {
     await p.start(slug, {}, 'redo_post');
     await until(() => last().status === 'done' && last().entry === 'redo_post', 8000);
     expect(modes).toEqual([]);
-    expect(reopened).toBe(1);
+    expect(fresh).toBe(1);
+    expect(reopened).toBe(2);
     const redo = sent.find((t) => t.startsWith('[Pipeline · redo post-production]'));
     expect(redo).toContain('- sc-1: How it fits together');
     expect(redo).toContain('0:04.0–0:09.0 at 2×');
