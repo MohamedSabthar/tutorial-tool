@@ -283,6 +283,22 @@ export class BrandCheck {
     this.jobs.get(slug)?.abort();
   }
 
+  /**
+   * Why the video can't be exported while a passing brand check is required, or null: no check
+   * yet, one from before the last edits, or open items.
+   */
+  async exportBlock(slug: string): Promise<string | null> {
+    const r = await this.get(slug);
+    if (!r)
+      return 'This workspace exports only brand-checked videos: run the brand check in the editor first.';
+    if (r.timelineHash !== brandTimelineHash(await this.deps.timeline(slug)))
+      return 'This workspace exports only brand-checked videos: the brand check is from before your last edits. Check again in the editor.';
+    const open = r.items.filter((i) => i.status === 'open' || i.status === 'sent').length;
+    if (open)
+      return `This workspace exports only brand-checked videos: ${open} brand problem${open === 1 ? ' is' : 's are'} still open. Fix or ignore ${open === 1 ? 'it' : 'them'} in the editor.`;
+    return null;
+  }
+
   /** Measures [from, to] of the video as it is now, leaving out what the user ignored. */
   async measureOpen(slug: string, range: BrandRange): Promise<BrandItem[]> {
     const ignored = new Set((await this.get(slug))?.ignored ?? []);

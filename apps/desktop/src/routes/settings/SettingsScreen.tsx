@@ -52,6 +52,7 @@ export function SettingsScreen() {
         <AccountsSection setup={setup} />
         <AgentSection {...settings} />
         <VoiceSection {...settings} />
+        <VideoSection {...settings} />
         <LearnedSection />
         <AppearanceSection />
         <AdvancedSection {...settings} />
@@ -260,6 +261,35 @@ function AccountsSection({ setup }: { setup: Setup }) {
           </Button>
         </div>
       </Sheet>
+    </Section>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Video
+// ---------------------------------------------------------------------------
+
+/** Whether export needs a passing brand check. */
+function VideoSection({ s, update }: SettingsProps) {
+  const saved = useSaved();
+  if (!s) return null;
+  return (
+    <Section id="st-video" icon="film" title="Video" aside={<SavedNote state={saved.state} />}>
+      <div className="st-switch">
+        <Switch
+          label={
+            <span className="st-switch-text">
+              <span className="st-name">Export only videos that pass the brand check</span>
+              <span className="st-muted">
+                Every video in this workspace then matches the Choreo Labs video identity. Off, export warns
+                and asks once more instead.
+              </span>
+            </span>
+          }
+          checked={s.requireBrandCheck}
+          onChange={(v) => void update({ requireBrandCheck: v }).then(saved.report)}
+        />
+      </div>
     </Section>
   );
 }

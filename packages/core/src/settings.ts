@@ -25,6 +25,11 @@ export const StudioSettings = z.object({
   maxRepairs: z.number().int().min(0).max(5).default(1),
   /** The Claude Code executable the agent runs; null for the one installed on this Mac. */
   claudeExecutable: z.string().min(1).nullable().default(null),
+  /**
+   * Export only a video whose brand check passed on the timeline as it is now (no open items).
+   * Off: export warns and asks once more instead.
+   */
+  requireBrandCheck: z.boolean().default(false),
   /** CLAUDE_CONFIG_DIR for the agent (which Claude login it uses); null for the app's environment. */
   claudeConfigDir: z.string().min(1).nullable().default(null),
 });

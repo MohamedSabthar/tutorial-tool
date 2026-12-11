@@ -214,6 +214,8 @@ export function ExportScreen({ slug }: { slug: string }) {
   const [error, setError] = useState<string | null>(null);
   const [title, setTitle] = useState<string | null>(null);
   const [workspace, setWorkspace] = useState<string | null>(null);
+  // Settings → Video: export only videos that pass the brand check.
+  const [requireBrand, setRequireBrand] = useState(false);
   // The first rendering sample of this run and the latest one, for the speed and time left.
   const [pace, setPace] = useState<{ at: number; frames: number; now: number; own: number } | null>(null);
 
@@ -236,7 +238,10 @@ export function ExportScreen({ slug }: { slug: string }) {
       off();
     };
   }, [client, conn, slug, preview]);
-  const brandOpen = brand ? brand.items.filter((i) => i.status === 'open').length : 0;
+  // Items still with the agent count too: they aren't fixed yet.
+  const brandOpen = brand
+    ? brand.items.filter((i) => i.status === 'open' || (requireBrand && i.status === 'sent')).length
+    : 0;
   const brandStale = !!brand && !!tl.timeline && brandTimelineHash(tl.timeline) !== brand.timelineHash;
   // Why the video may not match the identity yet: export asks once more before it starts.
   const brandWarning =
@@ -259,7 +264,11 @@ export function ExportScreen({ slug }: { slug: string }) {
       () => {},
     );
     void client.call('settings.get', {}).then(
-      (s) => live && setWorkspace(s.workspace),
+      (s) => {
+        if (!live) return;
+        setWorkspace(s.workspace);
+        setRequireBrand(s.requireBrandCheck);
+      },
       () => {},
     );
     return () => {
@@ -319,6 +328,7 @@ export function ExportScreen({ slug }: { slug: string }) {
   const start = () => {
     if (preview) return;
     // A first click with brand problems only asks; the second exports anyway.
+    if (brandWarning && requireBrand) return;
     if (brandWarning && !brandAsked) {
       setBrandAsked(true);
       return;
@@ -657,11 +667,11 @@ export function ExportScreen({ slug }: { slug: string }) {
                     size="lg"
                     className="xp-go-btn"
                     onClick={start}
-                    disabled={!client || why !== null}
+                    disabled={!client || why !== null || (requireBrand && !!brandWarning)}
                     aria-describedby={why ? 'xp-why' : undefined}
                   >
                     <Glyph name="upload" size={14} />
-                    {brandWarning && brandAsked
+                    {brandWarning && brandAsked && !requireBrand
                       ? 'Export anyway'
                       : plan?.resumable
                         ? 'Resume export'
@@ -673,6 +683,7 @@ export function ExportScreen({ slug }: { slug: string }) {
                     <span className="xp-warn" id="xp-brand" role={brandAsked ? 'alert' : undefined}>
                       <Glyph name="warn" size={12} />
                       <span>
+                        {requireBrand ? 'This workspace exports only videos that pass the brand check. ' : ''}
                         {brandWarning} <a href={`#/studio/${slug}?brand=1`}>Open the brand check</a>
                       </span>
                     </span>

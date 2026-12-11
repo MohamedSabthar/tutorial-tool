@@ -990,8 +990,13 @@ export async function startEngine(opts: EngineOptions): Promise<Engine> {
       interrupted: await agents.get(slug).interrupt(),
     }),
     'agent.reset': async ({ slug }: { slug: string }) => agents.get(slug).reset(),
-    'export.start': async ({ slug, settings }: { slug: string; settings: ExportSettings }) =>
-      exporter.start(slug, settings),
+    'export.start': async ({ slug, settings }: { slug: string; settings: ExportSettings }) => {
+      if ((await store.readSettings()).requireBrandCheck) {
+        const block = await brand.exportBlock(slug);
+        if (block) throw new RpcError(block, 'bad_request');
+      }
+      return exporter.start(slug, settings);
+    },
     'export.plan': async ({ slug, settings }: { slug: string; settings: ExportSettings }) =>
       exporter.plan(slug, settings),
     'export.cancel': async ({ slug }: { slug: string }) => ({ cancelled: await exporter.cancel(slug) }),
