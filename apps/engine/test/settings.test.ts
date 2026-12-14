@@ -68,6 +68,26 @@ describe('settings', () => {
     };
     expect(saved.products[0]).toMatchObject({ projectStructure: 'BI', app: '/Applications/Elsewhere.app' });
 
+    // A built-in can be removed: it leaves the lists (not \`all\`), and a save without \`removed\`
+    // keeps it removed; saving it again (or an empty removed list) adds it back.
+    await reg.save(
+      [list.find((p) => p.id === 'mi')!].map(({ id, name, extensions, skill }) => ({
+        id,
+        name,
+        extensions,
+        skill,
+      })),
+      ['wso2-integrator'],
+    );
+    expect(reg.list().some((p) => p.id === 'wso2-integrator')).toBe(false);
+    expect(reg.list({ all: true }).find((p) => p.id === 'wso2-integrator')).toMatchObject({ removed: true });
+    await reg.save([{ id: 'mi', name: 'Micro Integrator', extensions: ['WSO2.micro-integrator@3.0.0'] }]);
+    expect(reg.list().some((p) => p.id === 'wso2-integrator')).toBe(false);
+    await reg.load();
+    expect(reg.list().some((p) => p.id === 'wso2-integrator')).toBe(false);
+    await reg.save([{ id: 'wso2-integrator', name: 'WSO2 Integrator' }], ['wso2-integrator']);
+    expect(reg.list().find((p) => p.id === 'wso2-integrator')).toMatchObject({ removed: false });
+
     await expect(reg.save([{ id: 'x', name: 'No launch' }])).rejects.toThrow(
       /app path or at least one extension/,
     );

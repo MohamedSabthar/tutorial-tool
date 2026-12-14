@@ -731,9 +731,14 @@ export const rpcMethods = {
     result: StudioSettings.extend({ workspace: z.string(), packaged: z.boolean() }),
   },
   /** The products the recorder can launch (built-in ones merged with products.json). */
-  'products.list': { params: z.object({}), result: z.array(ProductInfo) },
+  /** The products to choose from; `all` adds the built-ins the user removed (marked `removed`). */
+  'products.list': { params: z.object({ all: z.boolean().optional() }), result: z.array(ProductInfo) },
   /** Replaces the entries of products.json (built-in products can't be removed) and commits. */
-  'products.save': { params: z.object({ products: z.array(ProductConfig) }), result: z.array(ProductInfo) },
+  /** Saves the products; `removed` (built-in ids) replaces the removed list, left out it stays. */
+  'products.save': {
+    params: z.object({ products: z.array(ProductConfig), removed: z.array(z.string()).optional() }),
+    result: z.array(ProductInfo),
+  },
   /** How product terms are spoken in voice-overs (the workspace's pronunciations.json). */
   'pronunciations.get': { params: z.object({}), result: z.array(Pronunciation) },
   /** Replaces pronunciations.json and commits it. */

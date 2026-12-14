@@ -801,20 +801,22 @@ function ProductsSettings() {
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<Note>(null);
   useEffect(() => {
-    if (client && state === 'open') void client.call('products.list', {}).then(setList, () => undefined);
+    if (client && state === 'open')
+      void client.call('products.list', { all: true }).then(setList, () => undefined);
   }, [client, state]);
 
   const editing = draft !== null;
-  const start = () =>
-    setDraft(
-      (list ?? []).map((p) => ({
-        id: p.id,
-        name: p.name,
-        ...(p.launch === 'app' && p.app ? { app: p.app } : {}),
-        ...(p.launch === 'vscode' ? { extensions: p.extensions } : {}),
-        skill: p.skill,
-      })),
-    );
+  const shown = list?.filter((p) => !p.removed) ?? [];
+  // Built-ins not in the draft: removed when saved, and offered to add back while editing.
+  const removedBuiltIns = (list ?? []).filter((p) => p.builtIn && !draft?.some((d) => d.id === p.id));
+  const asConfig = (p: ProductInfo): ProductConfig => ({
+    id: p.id,
+    name: p.name,
+    ...(p.launch === 'app' && p.app ? { app: p.app } : {}),
+    ...(p.launch === 'vscode' ? { extensions: p.extensions } : {}),
+    skill: p.skill,
+  });
+  const start = () => setDraft(shown.map(asConfig));
   const change = (i: number, patch: Partial<ProductConfig>) =>
     setDraft((d) => d && d.map((p, j) => (j === i ? { ...p, ...patch } : p)));
   const problems = draft?.map((p) => productProblem(p, draft)) ?? [];
@@ -823,7 +825,11 @@ function ProductsSettings() {
     setBusy(true);
     setNote(null);
     try {
-      setList(await client.call('products.save', { products: draft }));
+      await client.call('products.save', {
+        products: draft,
+        removed: removedBuiltIns.map((p) => p.id),
+      });
+      setList(await client.call('products.list', { all: true }));
       setDraft(null);
       setNote({ text: 'Products saved.', tone: 'ok' });
     } catch (e) {
@@ -849,7 +855,7 @@ function ProductsSettings() {
     >
       {!editing && (
         <ul className="st-products">
-          {list?.map((p) => (
+          {shown.map((p) => (
             <li key={p.id} className="st-product">
               <span className="st-product-text">
                 <span className="st-name">{p.name}</span>
@@ -960,21 +966,52 @@ function ProductsSettings() {
                 )}
               </Field>
               {problem && <p className="st-error">{problem}</p>}
-              {!builtIn && (
-                <div>
-                  <Button
-                    size="sm"
-                    variant="quiet"
-                    aria-label={`Remove ${p.name || 'this product'}`}
-                    onClick={() => setDraft((d) => d && d.filter((_, j) => j !== i))}
-                  >
-                    Remove product
-                  </Button>
-                </div>
-              )}
+              <div className="st-inline">
+                <Button
+                  size="sm"
+                  variant="quiet"
+                  aria-label={`Remove ${p.name || 'this product'}`}
+                  onClick={() => setDraft((d) => d && d.filter((_, j) => j !== i))}
+                >
+                  Remove product
+                </Button>
+                {builtIn && (
+                  <span className="st-muted">
+                    Built in: removing hides it from new tutorials. Videos made with it keep working, and you
+                    can add it back.
+                  </span>
+                )}
+              </div>
             </fieldset>
           );
         })}
+      {editing && removedBuiltIns.length > 0 && (
+        <div className="st-inline">
+          <span className="st-muted">Removed:</span>
+          {removedBuiltIns.map((p) => (
+            <Button
+              key={p.id}
+              size="sm"
+              variant="quiet"
+              aria-label={`Add ${p.name} back`}
+              onClick={() => setDraft((d) => [...(d ?? []), asConfig(p)])}
+            >
+              <Glyph name="plus" size={12} />
+              {p.name}
+            </Button>
+          ))}
+        </div>
+      )}
+      {!editing && list && list.some((p) => p.removed) && (
+        <p className="st-muted">
+          Removed:{' '}
+          {list
+            .filter((p) => p.removed)
+            .map((p) => p.name)
+            .join(', ')}
+          . Choose Edit products to add one back.
+        </p>
+      )}
       {editing && (
         <div className="st-inline">
           <Button

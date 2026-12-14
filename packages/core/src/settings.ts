@@ -61,7 +61,13 @@ export const ProductConfig = z
   .passthrough();
 export type ProductConfig = z.infer<typeof ProductConfig>;
 
-export const ProductsFile = z.object({ products: z.array(ProductConfig).default([]) }).passthrough();
+export const ProductsFile = z
+  .object({
+    products: z.array(ProductConfig).default([]),
+    /** Built-in products the user removed: left out of the product lists (projects keep them). */
+    removed: z.array(z.string()).default([]),
+  })
+  .passthrough();
 
 /** A product as the recorder will launch it. */
 export const ProductInfo = z.object({
@@ -73,8 +79,10 @@ export const ProductInfo = z.object({
   /** Marketplace extensions (launch "vscode"). */
   extensions: z.array(z.string()),
   skill: z.string(),
-  /** Shipped with the studio (it can be reconfigured, not removed). */
+  /** Shipped with the studio: removing it hides it, and it can be added back. */
   builtIn: z.boolean(),
+  /** A built-in the user removed (listed only when asked for all). */
+  removed: z.boolean().default(false),
   /** The app is installed (always true for VS Code products: it's downloaded on first use). */
   available: z.boolean(),
 });

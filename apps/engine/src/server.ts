@@ -371,7 +371,8 @@ export async function startEngine(opts: EngineOptions): Promise<Engine> {
     workspace: opts.workspace,
     series: seriesStore,
     product: (id) => {
-      const p = products.list().find((x) => x.id === id);
+      // A removed product still serves the series made with it.
+      const p = products.list({ all: true }).find((x) => x.id === id);
       return p ? { name: p.name, skill: p.skill } : undefined;
     },
     claude: async () => {
@@ -1372,9 +1373,15 @@ export async function startEngine(opts: EngineOptions): Promise<Engine> {
       workspace: opts.workspace,
       packaged: process.env.STUDIO_PACKAGED === '1',
     }),
-    'products.list': async () => products.list(),
-    'products.save': async ({ products: list }: { products: ProductConfig[] }) => {
-      const r = await products.save(list);
+    'products.list': async ({ all }: { all?: boolean }) => products.list({ all }),
+    'products.save': async ({
+      products: list,
+      removed,
+    }: {
+      products: ProductConfig[];
+      removed?: string[];
+    }) => {
+      const r = await products.save(list, removed);
       await workspace.commit('settings: products.json', ['products.json']).catch(() => null);
       return r;
     },
