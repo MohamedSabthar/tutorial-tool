@@ -87,6 +87,7 @@ describe('checkVideo', () => {
       expect.stringMatching(/^caption at 0:01.00 is too long/),
       expect.stringMatching(/^caption at 0:01.00 is on screen for only 0.30 s/),
       expect.stringMatching(/^the video ends on a recording/),
+      'the video does not open with the intro (the brand reveal)',
     ]);
     expect(r.frames.map((f) => f.label)).toEqual([
       's1 start',
@@ -133,6 +134,7 @@ describe('checkVideo', () => {
     expect(r.issues).toEqual([
       expect.stringMatching(/^s2: 13\.5 s fast-forwarded after its line/),
       expect.stringMatching(/^the video ends on a recording/),
+      'the video does not open with the intro (the brand reveal)',
     ]);
   });
   it("lists the brand check's open items in place of its own identity rules", async () => {

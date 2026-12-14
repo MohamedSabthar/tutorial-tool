@@ -43,7 +43,7 @@ type TitleCardProps = z.infer<typeof TitleCardProps>;
 export const titleCardMeta: OverlayMeta = {
   name: 'TitleCard',
   description:
-    'A title over the video as a plain beat (the section card look): the ground covers the frame and a few words rise word by word, centred. Only the title shows; eyebrow and subtitle are kept for older tutorials but not drawn. For openers use the Part title scene.',
+    'A section card: a plain beat between steps, the ground covering the frame and a few words rising word by word, centred. Never the video\'s title or a part label ("Part 2", "Up next"): the title is the part title after the intro (series_card); the brand check fails a section card used that way. Eyebrow and subtitle are kept for older tutorials but not drawn.',
   props: TitleCardProps,
   defaultDuration: 3,
 };

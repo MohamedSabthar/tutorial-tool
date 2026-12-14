@@ -283,6 +283,10 @@ export function syncCuesInstruction(steps: { id: string; title: string; narratio
   ].join('\n\n');
 }
 
+/** How every video opens (the guideline's Part title), for the post-production stages. */
+const OPENING_NOTE =
+  "The video opens with the studio's intro, then the part title: add it with series_card part_title right after the intro if it isn't there (on a series part it shows the part number as the kit's dot-matrix numeral). Never title the video with a core:TitleCard (a centred section beat between steps) or a title or opener of your own: the brand check fails those.";
+
 export function postInstruction(plan: Plan | null = null, opts: { narrated?: boolean } = {}): string {
   return [
     '[Pipeline · post-production]',
@@ -300,6 +304,7 @@ export function postInstruction(plan: Plan | null = null, opts: { narrated?: boo
       ? 'The approved plan also proposes explainers. For each, call insert_explainer at the end of the step it follows (get_timeline gives step times), with the idea as the brief, and write its storyboard; stop there for each, the user approves storyboards in the Studio:\n\n' +
         plan.explainers.map((e) => `- after ${e.after}: ${e.idea}`).join('\n')
       : '',
+    OPENING_NOTE,
     done('post'),
   ]
     .filter(Boolean)
@@ -358,7 +363,7 @@ export function redoPostInstruction(input: {
           ...input.explainers.map((e) => `- ${e.sceneId}: ${e.brief}`),
         ].join('\n')
       : '',
-    "The intro (the brand reveal), the closing card (end card or outro), their transitions, the ground and the freeze zoom are the studio's and locked: leave them, and place nothing before the intro or after the closing card. The part title and So far after the intro are yours: add or take them out with series_card where they help, never as a scene of your own. Scenes and overlays use tokens only (colours, fonts, eases and spacing from the SDK): check_scene and check_overlay lint them, so rewrite raw values in any scene you remake.",
+    "The intro (the brand reveal), the closing card (end card or outro), their transitions, the ground and the freeze zoom are the studio's and locked: leave them, and place nothing before the intro or after the closing card. The video opens with the part title right after the intro: add it with series_card part_title if it isn't there (So far too where it helps), never as a core:TitleCard or a scene or overlay of your own (the brand check fails those). Scenes and overlays use tokens only (colours, fonts, eases and spacing from the SDK): check_scene and check_overlay lint them, so rewrite raw values in any scene you remake.",
     'When the speed-ups are back to normal and every explainer has a storyboard and a draft that passed check_scene, call stage_done. The pipeline waits for the explainers to be built, then voices and fits the timeline, handles silent stretches, runs the sync pass and QA.',
     done('post'),
   ]

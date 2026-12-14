@@ -256,11 +256,7 @@ export async function startEngine(opts: EngineOptions): Promise<Engine> {
         docs,
         seriesCard: async (card, on) => {
           const plan = await cardPlan(store.dir(slug), (await store.open(slug)).project.title);
-          if (!plan.partTitle.part)
-            throw new RpcError(
-              'this video is not part of a series: it has no part title or So far',
-              'bad_request',
-            );
+          // Outside a series the part title is the video's title alone (no series line or numeral).
           const component = card === 'part_title' ? CARD_SCENE.partTitle : CARD_SCENE.soFar;
           const props = !on ? null : card === 'part_title' ? plan.partTitle : (plan.soFar ?? null);
           if (on && !props)

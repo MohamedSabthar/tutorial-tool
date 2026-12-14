@@ -11,6 +11,7 @@ import {
   type BrandProgress,
   type BrandRange,
   type Timeline,
+  openingProblems,
 } from '@studio/core';
 import {
   frameFindings,
@@ -122,6 +123,16 @@ export function timelineSpans(tl: Timeline, duration: number): BrandSpan[] {
         key: `callout-words|${o.id}`,
       });
   }
+  for (const p of openingProblems(tl))
+    out.push({
+      rule: p.rule,
+      id: p.id,
+      from: p.from,
+      to: Math.max(p.to, p.from + 1 / 30),
+      box: null,
+      message: p.message,
+      key: `${p.rule}|${p.id ?? ''}`,
+    });
   const last = tl.scenes.at(-1);
   const closing =
     !last || last.kind !== 'explainer'

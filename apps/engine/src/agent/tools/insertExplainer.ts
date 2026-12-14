@@ -33,7 +33,7 @@ export function explainerTools(ctx: ToolContext) {
     ),
     tool(
       'series_card',
-      "Put the series' part title (core:PartTitle: series, part number and title) or the So far recap (core:SoFar: the earlier parts, this one lit; parts after the first) right after the intro, or take it out (on: false). The studio fills in what they show from the series and gives them the kit's length and transitions. They are yours to use: add them on a series part where they help the viewer find their place; skip them when the narration already does it. No storyboard or narration needed.",
+      "Put the part title (core:PartTitle: the series line, the title and the part number as the kit's dot-matrix numeral; outside a series, the title alone) or the So far recap (core:SoFar: the earlier parts, this one lit; series parts after the first) right after the intro, or take it out (on: false). The studio fills in what they show from the project and its series and gives them the kit's length and transitions. Every video opens with the part title after the intro (the guideline); add So far where it helps the viewer find their place. This is the only way to title a video: never a core:TitleCard (a centred section beat between steps) or a title, opener or recap scene or overlay of your own. No storyboard or narration needed.",
       { card: z.enum(['part_title', 'so_far']), on: z.boolean().default(true) },
       async ({ card, on }) => {
         try {

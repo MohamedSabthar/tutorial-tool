@@ -168,3 +168,99 @@ export function refreshCards(tl: Timeline, plan: CardPlan): Timeline {
   });
   return changed ? { ...tl, scenes } : tl;
 }
+
+/** Something wrong with how a video opens (the guideline's Part title and Section card). */
+export interface OpeningProblem {
+  rule: 'opening' | 'part-title' | 'own-title';
+  /** The overlay or scene at fault, or null. */
+  id: string | null;
+  from: number;
+  to: number;
+  message: string;
+}
+
+/** A section-card overlay saying what only the part title or end card says. */
+const PART_WORDS = /\bpart\s+\d+\b|\bup next\b|\b\d+\s+of\s+\d+\b/i;
+/** Agent-written components named as a card the kit already has. */
+const OWN_CARD = /^(project|series|workspace):\w*(title|opener|intro|outro|sofar|recap|endcard)\w*$/i;
+
+/**
+ * How the video opens, by the guideline: the intro (the brand reveal), then the part title (on a
+ * series part with its dot-matrix numeral). A section card (`core:TitleCard`) is a centred beat
+ * between steps, never the video's title, a part label or a "next part" before the end card;
+ * the kit's cards are never rebuilt.
+ */
+export function openingProblems(tl: Timeline): OpeningProblem[] {
+  const tm = buildTimeMap(tl);
+  const span = (id: string) => tm.scenes.find((x) => x.sceneId === id);
+  const out: OpeningProblem[] = [];
+  const e = openingEnd(tl);
+  const openEnd = e >= 0 ? (span(tl.scenes[e]!.id)?.end ?? 0) : 0;
+  if (e < 0)
+    out.push({
+      rule: 'opening',
+      id: null,
+      from: 0,
+      to: Math.min(1, tm.duration),
+      message: 'the video does not open with the intro (the brand reveal)',
+    });
+  else {
+    const next = tl.scenes[1];
+    if (next?.kind !== 'explainer' || next.component !== CARD_SCENE.partTitle) {
+      const intro = span(tl.scenes[0]!.id);
+      out.push({
+        rule: 'part-title',
+        id: null,
+        from: intro?.start ?? 0,
+        to: intro?.end ?? 0,
+        message:
+          'the intro is not followed by the part title: add it with series_card part_title (a series part shows its number as the dot-matrix numeral)',
+      });
+    }
+  }
+  // Where the closing card starts (or the video ends): a section card just before it names the next part.
+  const last = tl.scenes.at(-1);
+  const closeAt =
+    last?.kind === 'explainer' && (last.component === CARD_SCENE.end || last.component === CARD_SCENE.outro)
+      ? (span(last.id)?.start ?? tm.duration)
+      : tm.duration;
+  for (const o of tl.overlays) {
+    const text = JSON.stringify(o.props ?? {});
+    if (o.component === 'core:TitleCard' && o.end > closeAt - 10)
+      out.push({
+        rule: 'own-title',
+        id: o.id,
+        from: o.start,
+        to: o.end,
+        message: `${o.id} (a section card) closes the video or names the next part: the end card does that (NEXT · PART, the next part's title and its dot-matrix numeral), and the studio adds it with the opening and closing`,
+      });
+    else if (o.component === 'core:TitleCard' && (PART_WORDS.test(text) || o.start < openEnd + 12))
+      out.push({
+        rule: 'own-title',
+        id: o.id,
+        from: o.start,
+        to: o.end,
+        message: `${o.id} (a section card) is used as the video's title or a part label: the title is the part title right after the intro (series_card part_title); a section card is only a few centred words between steps`,
+      });
+    else if (OWN_CARD.test(o.component))
+      out.push({
+        rule: 'own-title',
+        id: o.id,
+        from: o.start,
+        to: o.end,
+        message: `${o.component} (${o.id}) rebuilds a card the kit has: use the part title or So far (series_card), and leave the intro and closing to the studio`,
+      });
+  }
+  for (const s of tl.scenes)
+    if (s.kind === 'explainer' && OWN_CARD.test(s.component)) {
+      const sp = span(s.id);
+      out.push({
+        rule: 'own-title',
+        id: s.id,
+        from: sp?.start ?? 0,
+        to: sp?.end ?? 0,
+        message: `${s.component} (${s.id}) rebuilds a card the kit has: use the part title or So far (series_card), and leave the intro and closing to the studio`,
+      });
+    }
+  return out;
+}

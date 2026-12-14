@@ -24,8 +24,11 @@ explainer scenes with `insert_explainer` / `set_explainer`; transitions in `tran
 
 ## Open and close
 
-The Studio adds these (⋯ → Opening and closing, or the series outputs). Don't build your own
-title, recap or closing explainer.
+The Studio adds the intro (the brand reveal) and the closing (end card or outro). Every video
+opens with the part title right after the intro, and series parts after the first may add So far:
+put them in with the `series_card` tool, which fills in their props from the series. Never build
+your own title, recap or closing card, and never use a section card (`core:TitleCard`) as the
+video's title or a part label: the brand check fails both.
 
 | Kit tile                      | Component          | Props                                                                             |
 | ----------------------------- | ------------------ | --------------------------------------------------------------------------------- |

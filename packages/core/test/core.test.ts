@@ -329,6 +329,7 @@ import {
   voiceSpans as spansFor,
   identityLockIssue,
   withSeriesCard,
+  openingProblems,
 } from '../src/index';
 
 describe('explainer scenes in the timeline', () => {
@@ -453,6 +454,31 @@ describe('explainer scenes in the timeline', () => {
     expect(
       refreshCards(renamed, { ...plan, partTitle: { ...plan.partTitle, title: 'Memory' }, outro: true }),
     ).toBe(renamed);
+  });
+
+  it('checks the opening: the intro, then the part title; no section card or own card as the title', () => {
+    const rules = (t: Parameters<typeof openingProblems>[0]) => openingProblems(t).map((p) => p.rule);
+    expect(rules(base())).toEqual(['opening']);
+    const plan = { partTitle: { series: 'S', title: 'T', part: 2 }, outro: true };
+    const cards = withCards(base(), plan);
+    expect(rules(cards)).toEqual(['part-title']);
+    const titled = withSeriesCard(cards, 'core:PartTitle', plan.partTitle);
+    expect(rules(titled)).toEqual([]);
+    const late = (component: string, props: Record<string, unknown>, start: number) => ({
+      ...titled,
+      overlays: [
+        ...titled.overlays,
+        { id: 'x', component, start, end: start + 3, layer: 60, props, author: 'agent' as const },
+      ],
+    });
+    // A section card right after the opening, or one saying "Part 2", is a homemade title.
+    expect(rules(late('core:TitleCard', { title: 'Adding memory' }, 12))).toEqual(['own-title']);
+    expect(rules(late('core:TitleCard', { title: 'Part 2 of 5' }, 25))).toEqual(['own-title']);
+    expect(rules(late('core:TitleCard', { title: 'Now the tools' }, 25))).toEqual([]);
+    expect(rules(late('project:PartTitleOpener', {}, 25))).toEqual(['own-title']);
+    // Naming the next part in the last seconds is the end card's job.
+    const end = buildTimeMap(titled).duration;
+    expect(rules(late('core:TitleCard', { title: 'Tracing your agent' }, end - 8))).toEqual(['own-title']);
   });
 
   it('picks transitions by job: wipe into a part, rise after a section card, push otherwise, none between recordings', () => {

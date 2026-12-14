@@ -134,6 +134,23 @@ export const BRAND_RULES = {
     severity: 'warning',
     guideline: 'Each part ends on its end card; the last part ends on the outro.',
   },
+  opening: {
+    title: 'No intro',
+    severity: 'warning',
+    guideline: 'Every video opens with the logo intro (the brand reveal).',
+  },
+  'part-title': {
+    title: 'No part title',
+    severity: 'error',
+    guideline:
+      'The part title opens each part, right after the intro: series line, title and the part number as a big dot-matrix numeral, on the 134 px margin. Nothing else on screen.',
+  },
+  'own-title': {
+    title: 'Homemade title or card',
+    severity: 'error',
+    guideline:
+      'The title is the part title; a section card is a plain beat between steps (a few words, centred). Never rebuild the part title, So far, intro or end card.',
+  },
   'caption-length': {
     title: 'Caption too long',
     severity: 'warning',
@@ -165,6 +182,8 @@ export type BrandRule = keyof typeof BRAND_RULES;
 export const BRAND_USER_FIXES: Partial<Record<BrandRule, string>> = {
   closing:
     'The opening and closing cards are the studio\'s: do not add, move or change them. Tell the user to click "Add opening and closing" in the editor.',
+  opening:
+    'The intro is the studio\'s: do not add, move or change it. Tell the user to click "Add opening and closing" in the editor.',
 };
 export const BrandRuleId = z.enum(Object.keys(BRAND_RULES) as [BrandRule, ...BrandRule[]]);
 

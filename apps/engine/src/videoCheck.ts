@@ -6,6 +6,7 @@ import {
   type BrandItem,
   type RecorderEvent,
   type Timeline,
+  openingProblems,
 } from '@studio/core';
 import { contactSheet } from './overlayCheck';
 import { CUE_TOLERANCE, leftoversLine } from './pace';
@@ -142,6 +143,7 @@ export async function checkVideo(opts: {
     issues.push(...timelineIssues(tl));
     const closing = closingIssue(tl);
     if (closing) issues.push(closing);
+    for (const p of openingProblems(tl)) issues.push(p.message);
   }
   const rendered = await opts.stage.render(
     opts.slug,
